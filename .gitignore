@@ -13,6 +13,16 @@ build/
 *.map
 *.lst
 
+# IAR EWARM generated state (outputs are in firmware/build/)
+firmware/settings/
+*.dep
+.ninja_deps
+.ninja_log
+
+# editor indexes
+compile_commands.json
+.cache/
+
 # IDE / tool state
 .vscode/
 .idea/
