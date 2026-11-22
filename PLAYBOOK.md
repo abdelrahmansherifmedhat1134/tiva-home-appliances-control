@@ -23,7 +23,7 @@ This is the human-side guide. `CLAUDE.md` is what Claude reads; this file is wha
 
 | What happened | How to avoid it |
 |---|---|
-| The simulation blinked an LED: `main.c` had never been changed, because the PR was not merged and the wrong branch was checked out | Before every test: `git branch`, `git pull`, confirm which build target you flashed |
+| The simulation blinked an LED: `main.c` had never been changed, because the PR was not merged and the wrong branch was checked out | Before every test: `git branch`, `git pull`, confirm which IAR build configuration you flashed |
 | A test reported a failure, but the test itself was wrong (its own output filled the TX buffer) | Ask "is the test or the driver wrong?" before touching a driver |
 | `git add` run from inside a subfolder with a full path from the repo root | Open the terminal **at the repo root** and use paths from there |
 | Docs said "Claude did X", `CLAUDE.md` sat in the repo, authors were wrong in file headers | Docs are final-reference style from day one; headers name the real author. This `CLAUDE.md` is written neutrally, so it can stay in the repo (teammates need it too); if you want it hidden at the end, move its content to `docs/specification.md` as last time |
@@ -52,8 +52,8 @@ Replace the text in `<…>`. Each starts a **new chat**.
 ### Phase 0 — environment
 ```
 Read CLAUDE.md fully, then docs/course_brief_home_appliances_control.pdf.
-We are in Phase 0. Ask me which toolchain our team uses (Keil, CCS, gcc+Makefile, or other),
-then create the firmware skeleton, fill Section 4 of CLAUDE.md, and write test_mains/test_base.c
+We are in Phase 0. The toolchain is IAR EWARM (CLAUDE.md Section 2): create the IAR project skeleton,
+fill Section 4 of CLAUDE.md, and write test_mains/test_base.c
 (clock, RGB LED blink, UART0 print at 115200, SysTick counter).
 Build it, tell me exactly how to flash it and what I should see, then stop and wait.
 ```
@@ -71,7 +71,7 @@ with your recommendation. Stop for my approval.
 ```
 Read CLAUDE.md fully and docs/architecture.md, pin_map.md, test_plan.md.
 We are in Phase 2, layer <MCAL | HAL | SERVICE | APP>. Implement the modules of this layer one at a time
-(write -> build -> fix -> short summary), then write test_mains/test_<layer>.c with its build target.
+(write -> build -> fix -> short summary), then write test_mains/test_<layer>.c with its IAR build configuration.
 Follow the conventions in Section 4 exactly and the definition of done in Section 15.
 Finish with the exact 3-line instruction (build command, file to flash, what to watch).
 Do not start the next layer.

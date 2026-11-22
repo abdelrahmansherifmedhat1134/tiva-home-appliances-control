@@ -27,20 +27,21 @@ The project is graded on a **working, demonstrable prototype that follows the fi
 
 ---
 
-## 2. Toolchain, build and flash (confirmed in Phase 0)
+## 2. Toolchain, build and flash (decided: IAR only)
 
-Recommended toolchain; Phase 0 confirms it and records the result in Section 4 and in `docs/toolchain.md`:
+The firmware uses **one toolchain: IAR Embedded Workbench for Arm (EWARM) 9.10, full licence** — the tool of the course labs. No second build system (no PlatformIO, GCC/Makefile, Keil or CCS). Details and versions are recorded in Section 4 and `docs/toolchain.md`.
 
-- **Editor:** Antigravity (VS Code based) for the firmware.
-- **Build, first choice:** PlatformIO, platform `titiva`. Its Tiva board page lists only the Arduino and LibOpenCM3 frameworks, so **Phase 0 begins with a 10-minute spike**: a register-level bare-metal LED blink (no framework) built with `pio run` and flashed over the LaunchPad's on-board ICDI. If the spike works, PlatformIO is the toolchain.
-- **Build, fallback** (if the spike fails): `arm-none-eabi-gcc` + Makefile, flashing with `lm4flash` or OpenOCD. Keil µVision or CCS only as an optional debugger.
-- **Instructor question (ask once):** must the submitted source open in Keil or CCS? If yes, that requirement decides the submission format.
-- **Android app:** Android Studio, project in `app/`, tested on a real phone over USB debugging (the HC-05 is classic Bluetooth SPP; emulators do not support it). MIT App Inventor (`.aia` in `app/`) is the allowed faster alternative.
+- **Project:** one IAR workspace and project in `firmware/`. Device **TI TM4C123GH6PM** (check the device selection: the course lab projects select TM4C123GE6PM). Every program (`app`, `test_base`, `test_<layer>`) is a **build configuration** of that project, which includes only its own `main` file.
+- **Build (Claude):** headless with `iarbuild.exe` (`C:\Program Files\IAR Systems\Embedded Workbench 9.0\common\bin\`): `iarbuild <project>.ewp -build <configuration>`. Its text output is the build result.
+- **Flash and debug (user):** in the IAR IDE, select the configuration, then *Project → Download and Debug* (Ctrl+D) over the on-board ICDI (C-SPY driver: TI Stellaris). Claude gives the configuration name and what to watch; the user flashes.
+- **Serial monitor:** any terminal on the LaunchPad virtual COM port (COM9 on the development PC), 115200 8N1.
+- **Editor (optional):** Antigravity with clangd for reading/editing, fed by a hand-written `firmware/compile_flags.txt`. IAR remains the only build.
+- **Android app:** Android Studio, project in `app/`, tested on a real phone over USB debugging (the HC-05 is classic Bluetooth SPP; emulators do not support it). MIT App Inventor (`.aia` in `app/`) is the allowed faster alternative. The app is the only part built outside IAR.
 
-Rules whatever the tool:
+Rules:
 - Bare-metal, register-level C. No TivaWare driver library calls, no Energia/Arduino, no RTOS. The only register header allowed is the vendor `tm4c123gh6pm.h`, and it is included **only from MCAL**.
 - The system clock is set in one place (`CLK_voidInit`) and `F_CPU`/`SYSCLK_HZ` is one `#define`. Reset default is the 16 MHz PIOSC; 80 MHz via PLL is optional. Every baud, SysTick and ADC calculation is derived from that define at compile time, or clearly commented.
-- Build after **every** module you add or change; fix all errors and warnings before moving on (warnings-as-errors where the tool allows). "Zero warnings" is part of "done".
+- Build after **every** module you add or change; fix all errors and warnings before moving on. The project compiles as Standard C with IAR extensions off (language conformance "Standard"; "Strict" rejects the unedited vendor header) and with "treat all warnings as errors" on, for the compiler and the linker. "Zero warnings" is part of "done".
 - If you cannot build in this environment, say so and give the user the exact build command to run; never claim a build passed that you did not run.
 - Do not change toolchain settings (clock, optimisation, linker script, startup file) without asking.
 
@@ -49,7 +50,7 @@ Rules whatever the tool:
 ## 3. How to work in this repo (mandatory workflow)
 
 ### Phase 0 — Environment and conventions (no application code)
-1. Ask the open toolchain question (Section 2). Create the project skeleton in `firmware/` for that toolchain.
+1. Create the IAR project skeleton in `firmware/` (Section 2), proven first by a register-level LED blink built with `iarbuild` and flashed from IAR.
 2. Fill in Section 4 (Conventions) of this file with the decisions made.
 3. Write `test_mains/test_base.c`: a smoke test of the board only — clock init, onboard RGB LED blink (PF1/PF2/PF3), UART0 (PA0/PA1, the LaunchPad USB virtual COM port) echo/print at 115200, SysTick 1 ms tick printing a counter. Purpose: prove toolchain → flash → board → PC terminal works before anything else is built.
 4. Build, tell the user how to flash and what to see, then **stop and wait**.
@@ -86,7 +87,7 @@ Report sections, flowcharts, wiring diagrams, demo-video script, release archive
 
 ### Test program per layer (mandatory)
 - `src/APP/main.c` is the real application. It stays untouched until Phase 3.
-- Every layer ends with `test_mains/test_<layer>.c` plus its own build target/configuration. A test exercises **every module of its layer** and reports:
+- Every layer ends with `test_mains/test_<layer>.c` plus its own IAR build configuration. A test exercises **every module of its layer** and reports:
   - over UART0 (USB virtual COM, 115200): one line per check `[PASS] <module>: <what>` or `[FAIL] <module>: <what>`, then a summary line;
   - on the onboard RGB LED: blinking blue = running, solid green = all passed, fast-blinking red = at least one failure.
 - Checks that need the user (touch a wire, move a magnet, warm the LM35, watch a relay LED) print the instruction and the expected result, and use the scheduler tick instead of long delays.
@@ -106,10 +107,16 @@ Report sections, flowcharts, wiring diagrams, demo-video script, release archive
 - Function naming: `MOD_voidVerbNoun(...)`, `MOD_u8GetX(...)`, e.g. `GPIO_voidSetPinValue`.
 - Config: pins, polarities, periods and sizes are `#define`s in `<MOD>_cfg.h` only — never in APP code, never in a `.c`.
 - Register access: only in MCAL, only via the vendor header.
-- Header guards, include order, comment block, indentation, brace style: _fill in from the first file written, then keep identical_.
+- File header (every `.c`/`.h`): a `/****…****/` block with `File`, `Layer`, `Author` (real owner), `Target`, `Brief`; test programs add `Parts`, `Wiring`, `Expect`. Example: `firmware/lib/Common/std_types.h`, `firmware/test_mains/test_base.c`.
+- Header guards: `#ifndef MOD_H_` / `#define MOD_H_` … `#endif /* MOD_H_ */` (file name in upper case).
+- Include order: `std_types.h`, `Bit_math.h`, `*_cfg.h`, then the module's own header (MCAL: the vendor header last).
+- Layout: 4 spaces, no tabs; Allman braces (opening brace on its own line), also for empty loops; `switch` cases indented one level.
+- Names: `Global_u32X` (file-scope, `static`), `Local_u8X` (locals), `Copy_u8X` (parameters), `MOD_UPPER_CASE` for constants and config macros; integer constants carry `U`/`UL`.
+- Common headers live in `firmware/lib/Common/`: `std_types.h`, `Bit_math.h`, `SYS_cfg.h` (holds `SYSCLK_HZ`).
 - Interrupts: handlers use the exact names from the startup file (`SysTick_Handler`, `UART1_Handler`, …). MCAL stores a callback pointer; the layer above registers its function (`MOD_voidSetCallBack_X`). Handlers do no real work.
 - Return values: small `u8` status where a call can fail, otherwise `void`.
-- Toolchain chosen: _fill in_.
+- Toolchain chosen: IAR EWARM 9.10 (full licence), built with `iarbuild`, flashed from the IAR IDE (Section 2). Exact version string and project options: _fill in from the Phase 0 project_.
+- Compiler-specific code: none in modules. The only intrinsics (`__enable_interrupt`/`__disable_interrupt` from `intrinsics.h`) are called in one MCAL function. Startup/vector table and linker configuration are toolchain files kept in `firmware/startup/`.
 
 ### Expertise level
 Plain C, readable, well commented, no clever tricks. Do not introduce what the project does not need (RTOS, dynamic memory, `printf`, function-pointer dispatch tables, heavy macros, floating point). If something non-obvious is clearly needed, explain it in one short comment and in your summary.
@@ -202,14 +209,22 @@ Power: relays, LM35 and HC-05 run from the **external 5 V supply (≥ 1 A)**; it
 
 Everything targets **one board: TI EK-TM4C123GXL "Tiva C Series TM4C123G LaunchPad"** (MCU TM4C123GH6PM). Board and chip facts come only from TI documents: the TM4C123GH6PM datasheet, the board user's guide (SPMU296) with its schematic, and the TM4C123x silicon errata. Name the document and section in the code comment or doc whenever a decision depends on a board or chip detail; never rely on "usual" Cortex-M or other-LaunchPad behaviour.
 
-- **Identity check (Phase 0):** the silkscreen must read "Tiva C Series TM4C123G LaunchPad" (the older Stellaris LaunchPad EK-LM4F120XL looks the same but has an LM4F120H5QR); `test_base` prints DID0/DID1 over UART0 (part number and silicon revision). Record here → Verified: _pending_ (board marking, chip marking, DID0, DID1, revision).
-- **Errata:** before writing each MCAL driver (GPIO, UART, ADC, SysTick, clock), check the errata for that peripheral at our silicon revision and note the result in the driver header.
+- **Identity check (Phase 0):** the silkscreen must read "Tiva C Series TM4C123G LaunchPad" (the older Stellaris LaunchPad EK-LM4F120XL looks the same but has an LM4F120H5QR); `test_base` prints DID0/DID1 over UART0 (part number and silicon revision). Record here → **Verified 2026-11-23:** board EK-TM4C123GXL REV B (silkscreen "Tiva C Series TM4C123G LaunchPad", R9/R10 fitted); chip marking unreadable; `test_base` read **DID0 = 0x18050102** (CLASS 0x05, MAJOR 1, MINOR 2 → die B2 = **silicon revision 7**, errata SPMZ849F Table 1) and **DID1 = 0x10A1606E** (PARTNO 0xA1 = TM4C123GH6PM, 64-pin).
+- **Errata:** TI SPMZ849F (*TM4C123x Silicon Revisions 6 and 7*, rev. April 2016) applies. Before writing each MCAL driver, re-read its section and note the result in the driver header. Items that matter here (revision 7):
+  - **ADC#08** — the ADC does **not sample** when the PIOSC (or MOSC) is both the system clock and the ADC clock. Affects the 16 MHz PIOSC default; clock decision pending (Section 11 item 7).
+  - **ADC#14** — first two samples after enabling the ADC clock may be wrong: reset ADC0 with `SRADC` after enabling its clock, before configuring it.
+  - **ADC#01** — never retrigger a sample sequencer before it finished. **ADC#07** — sequencer priority bug: use a single sequencer (SS3). **ADC#13** — glitch on PE3 when it is a GPIO; no effect when PE3 is AIN0 with a low source resistance (LM35 output is low-impedance).
+  - **ELEC#05** — PIOSC may vary more than ±3 %: affects UART baud and tick accuracy while the PIOSC is the system clock (MOSC crystal is the fix).
+  - **GPIO#01** — never use PC0/TCK as GPIO (already excluded). **GPIO#10** — fast edges (< 2 ns) on any pin can cause high current: keep relay/sensor wires short, common ground solid.
+  - **SYSCTL#16** — rare LDO start-up failure on a non-monotonic power ramp: power-cycle if the board does not start. **SYSCTL#21** — `RESC` may not show the true reset cause.
+  - **MEM#05** — never remove power or reset during a debug-port unlock (recovery, Section 7.1 *Flashing/recovery*).
+  - UART: only UART#01 (SIR + µDMA, not used). SysTick: no advisory.
 - **Power:** POWER SELECT switch on DEBUG, USB cable in the DEBUG port. The external 5 V supply never connects to the LaunchPad's VBUS/+5V pin; only GND is shared.
 - **Fixed on-board wiring (from the schematic):** RGB LED PF1/PF2/PF3; SW1 PF4, SW2 PF0 (locked); UART0 PA0/PA1 → ICDI virtual COM; PC0–PC3 → ICDI JTAG/SWD. R9/R10 (0 Ω) tie PD0↔PB6 and PD1↔PB7, so those four pins are never used.
 - **Header positions:** `docs/pin_map.md` gives the header and pin number on the board for PA2, PA3, PA4, PE3, PB0, PB1, 3V3 and GND, read from SPMU296, so wiring never depends on memory.
 - **PB0/PB1 (HC-05):** these double as USB ID/VBUS pins on this chip; check their input-voltage limit in the datasheet before wiring and keep the HC-05 TXD level at 3.3 V (verify on the actual module).
 - **Register header:** `firmware/lib/MCAL/tm4c123gh6pm.h` — TI's "TM4C123GH6PM Register Definitions", revision 1.0 of the Tiva Firmware Development Package (BSD licence, keep the TI notice), identical to the copy in the course labs (MD5 `0b0ca6b9b82c1704945a00e0cf693501`). Do not edit it; a newer copy (TivaWare 2.2.0.295, `SW-EK-TM4C123GXL`) replaces it only by decision.
-- **Flashing/recovery:** on-board ICDI only. If the board stops accepting code, recover with a mass erase/unlock (LM Flash Programmer or the PlatformIO/OpenOCD equivalent) — record the exact procedure in `docs/toolchain.md`.
+- **Flashing/recovery:** on-board ICDI only. If the board stops accepting code, recover with a mass erase/unlock (TI LM Flash Programmer, *Other Utilities → Debug Port Unlock*) — record the exact procedure in `docs/toolchain.md`.
 
 ---
 
@@ -262,10 +277,10 @@ Not allowed: new messages on the Bluetooth link, new pins, anything that changes
 4. **Line terminator sent by the board:** `\n`; the board accepts `\n` and `\r\n`.
 5. **Door polarity:** magnet near the sensor = circuit closed = pin low = door CLOSED. Confirm on the real sensor; it is one `#define`.
 6. **Relay polarity:** active-low until the module is tested (Stage 3).
-7. **System clock:** 16 MHz default (PIOSC); 80 MHz PLL only if the team needs it.
+7. **System clock:** 16 MHz (`SYSCLK_HZ`). PIOSC until the ADC driver; **open:** errata ADC#08 stops the ADC when the PIOSC is both system and ADC clock, and ELEC#05 allows > ±3 % PIOSC error. Recommended: the 16 MHz MOSC crystal as system clock, PIOSC as ADC clock (errata workaround 2). 80 MHz PLL only if the team needs it.
 8. **Limit range:** accept any integer that fits `s16`; reject non-numeric text.
 9. **TEMP rounding:** truncate toward zero, one decimal.
-10. **Toolchain:** decided in Phase 0 (Section 2).
+10. **Toolchain:** decided — IAR EWARM only (Section 2).
 11. **App tool:** the team's choice (MIT App Inventor with its Bluetooth client is the fastest for classic SPP; Android Studio if the team prefers). HC-05 is classic Bluetooth, not BLE.
 12. **Alert on the app side:** visible on-screen alert plus optional sound/vibration (team's choice; not a firmware matter).
 
