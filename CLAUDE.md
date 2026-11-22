@@ -198,6 +198,19 @@ Free for status/debug only: PF1 red, PF2 blue, PF3 green LED; PF4 SW1, PF0 SW2 (
 
 Power: relays, LM35 and HC-05 run from the **external 5 V supply (≥ 1 A)**; its GND is connected to a LaunchPad GND so all grounds are common; the LaunchPad itself is powered by USB.
 
+### 7.1 The exact board — verify, never assume
+
+Everything targets **one board: TI EK-TM4C123GXL "Tiva C Series TM4C123G LaunchPad"** (MCU TM4C123GH6PM). Board and chip facts come only from TI documents: the TM4C123GH6PM datasheet, the board user's guide (SPMU296) with its schematic, and the TM4C123x silicon errata. Name the document and section in the code comment or doc whenever a decision depends on a board or chip detail; never rely on "usual" Cortex-M or other-LaunchPad behaviour.
+
+- **Identity check (Phase 0):** the silkscreen must read "Tiva C Series TM4C123G LaunchPad" (the older Stellaris LaunchPad EK-LM4F120XL looks the same but has an LM4F120H5QR); `test_base` prints DID0/DID1 over UART0 (part number and silicon revision). Record here → Verified: _pending_ (board marking, chip marking, DID0, DID1, revision).
+- **Errata:** before writing each MCAL driver (GPIO, UART, ADC, SysTick, clock), check the errata for that peripheral at our silicon revision and note the result in the driver header.
+- **Power:** POWER SELECT switch on DEBUG, USB cable in the DEBUG port. The external 5 V supply never connects to the LaunchPad's VBUS/+5V pin; only GND is shared.
+- **Fixed on-board wiring (from the schematic):** RGB LED PF1/PF2/PF3; SW1 PF4, SW2 PF0 (locked); UART0 PA0/PA1 → ICDI virtual COM; PC0–PC3 → ICDI JTAG/SWD. R9/R10 (0 Ω) tie PD0↔PB6 and PD1↔PB7, so those four pins are never used.
+- **Header positions:** `docs/pin_map.md` gives the header and pin number on the board for PA2, PA3, PA4, PE3, PB0, PB1, 3V3 and GND, read from SPMU296, so wiring never depends on memory.
+- **PB0/PB1 (HC-05):** these double as USB ID/VBUS pins on this chip; check their input-voltage limit in the datasheet before wiring and keep the HC-05 TXD level at 3.3 V (verify on the actual module).
+- **Register header:** `firmware/lib/MCAL/tm4c123gh6pm.h` — TI's "TM4C123GH6PM Register Definitions", revision 1.0 of the Tiva Firmware Development Package (BSD licence, keep the TI notice), identical to the copy in the course labs (MD5 `0b0ca6b9b82c1704945a00e0cf693501`). Do not edit it; a newer copy (TivaWare 2.2.0.295, `SW-EK-TM4C123GXL`) replaces it only by decision.
+- **Flashing/recovery:** on-board ICDI only. If the board stops accepting code, recover with a mass erase/unlock (LM Flash Programmer or the PlatformIO/OpenOCD equivalent) — record the exact procedure in `docs/toolchain.md`.
+
 ---
 
 ## 8. Bluetooth protocol (from the brief)
