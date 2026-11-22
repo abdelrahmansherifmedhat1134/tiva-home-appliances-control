@@ -1,0 +1,17 @@
+# Text files are stored with LF and checked out with LF.
+* text=auto eol=lf
+
+# IAR project files keep Windows line endings (IAR writes CRLF).
+*.eww text eol=crlf
+*.ewp text eol=crlf
+*.ewd text eol=crlf
+
+# Vendor register header: checked out with CRLF so the working copy stays
+# byte-identical to the course-lab copy (MD5 0b0ca6b9b82c1704945a00e0cf693501).
+firmware/lib/MCAL/tm4c123gh6pm.h text eol=crlf
+
+# Binary files
+*.pdf binary
+*.png binary
+*.jpg binary
+*.out binary

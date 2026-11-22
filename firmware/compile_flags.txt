@@ -1,0 +1,10 @@
+--target=arm-none-eabi
+-mcpu=cortex-m4
+-mthumb
+-std=c99
+-ffreestanding
+-nostdinc
+-Ilib/Common
+-Ilib/MCAL
+-Wall
+-Wextra
