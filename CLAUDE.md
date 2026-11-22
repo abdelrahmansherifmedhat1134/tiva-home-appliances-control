@@ -304,18 +304,17 @@ The app only needs `docs/uart_protocol.md` frozen. It can be tested before the b
 
 ## 14. Team ownership
 
-The previous project was solo. This one is a team of 4–6, so parallel work needs **frozen interfaces and clear owners**. Fill in names in Phase 1 and keep `docs/ownership.md` current.
+The previous project was solo. This one is a team of **5**, so parallel work needs **frozen interfaces and clear owners**. The full division is `docs/ownership.md`; keep it and this table in step. All members build and test the hardware together; the role says who is responsible for (and named as author of) each area.
 
-| Area | Owner (fill in) | Notes |
+| Role | Owner | Owns |
 |---|---|---|
-| Firmware architecture, MCAL | | owns `architecture.md`, reviews every PR |
-| HAL + hardware wiring/safety | | relays, LM35, door switch, power, enclosure |
-| SERVICE + APP firmware | | scheduler, parser, state machines |
-| Android app | | Section 12 |
-| Test + video | | `test_plan.md`, acceptance run, video |
-| Report | | collects problems log, figures, flowcharts |
+| R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
+| R2 Hardware + HAL | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`; wiring, power, panel, mains safety |
+| R3 SERVICE + APP firmware, protocol | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP modules, `test_service`, `test_app` |
+| R4 Android app | Omar Ahmed | `app/` (Section 12) |
+| R5 Test, video, report | Omar Khaled | `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
 
-Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; the architecture owner (or the user) reviews before merge. The user decides which of these roles to take; do not assume.
+Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; R1 reviews before merge (a PR from R1 is reviewed by the owner of the area it touches). The `Author:` line of a new file names the owner of its area; names exactly as in this table.
 
 ---
 
