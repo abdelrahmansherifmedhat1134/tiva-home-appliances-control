@@ -1,7 +1,7 @@
 # Hardware safety and staged bring-up
 
 Project: Home Appliances Control (CSE322, Fall 2026)
-Author: Abdelrahman Sherif Medhat
+Author: Omar Ashraf
 Status: design baseline. Every safety-relevant observation goes into `problems_log.md`.
 
 References: [UG] TI SPMU296; [DS] TI SPMS376E; [ER] TI SPMZ849F (silicon errata, revisions 6 and 7). Pins and header positions: `pin_map.md`.

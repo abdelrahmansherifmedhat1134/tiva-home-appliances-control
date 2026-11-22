@@ -1,7 +1,7 @@
 # Pin map and wiring
 
 Project: Home Appliances Control (CSE322, Fall 2026)
-Author: Abdelrahman Sherif Medhat
+Author: Omar Ashraf
 Board: EK-TM4C123GXL "Tiva C Series TM4C123G LaunchPad", TM4C123GH6PM (silicon revision 7)
 Status: design baseline; header positions verified against the TI user's guide.
 

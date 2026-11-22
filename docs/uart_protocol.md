@@ -1,7 +1,7 @@
 # Bluetooth protocol
 
 Project: Home Appliances Control (CSE322, Fall 2026)
-Author: Abdelrahman Sherif Medhat
+Author: Zeyad Osama
 Status: frozen interface for the firmware and the Android app. Changes only by team agreement.
 
 The message set is fixed by the course brief (one test rig checks every team). This document adds the exact formats and the behaviour the brief leaves open; those points are marked **(design decision)** and listed in `architecture.md` §9.
