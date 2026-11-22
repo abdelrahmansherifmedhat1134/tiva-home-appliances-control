@@ -1,0 +1,304 @@
+# CLAUDE.md — Home Appliances Control (TM4C123GH6PM + HC-05 + Android app)
+
+Single source of truth for every Claude Code session in this repo. Read it fully at the start of every session.
+The course brief is `docs/course_brief_home_appliances_control.pdf` (CSE322, Fall 2026). If this file and the PDF disagree, follow the PDF for hardware, pins and protocol, and point out the difference to the user.
+The human-side guide (prompts, how to run sessions, lessons learned) is `PLAYBOOK.md`; you do not need it to work, but follow the rules below that come from it.
+
+---
+
+## 1. What this project is
+
+A Bluetooth-controlled home-appliance prototype on a **TM4C123GH6PM LaunchPad** with an **Android app**, built by a team of 4–6 (see Section 14 for ownership). Deliverables are due by **Week 13**: firmware + app project, a 5-minute demo video of every requirement on the real prototype, and a PDF technical report.
+
+The board and the app must do:
+
+| # | Requirement from the brief |
+|---|---|
+| 1 | Switch a 220 V lamp on/off from the app. Relay contacts are wired **in parallel with the existing manual switch**, so the manual switch keeps working. |
+| 2 | Switch a power plug on/off from the app. Relay off → the plug has no power (relay in series with the live wire). |
+| 3 | Show the door status (open/closed), read from a magnetic door switch. |
+| 4 | Show the room temperature in the app, refreshed every second, read from an LM35. |
+| 5 | The user sets a temperature limit in the app. Above the limit the app shows an alert. |
+| 6 | The app saves the time of every door opening and closing and shows the list (time = phone clock). |
+
+The project is graded on a **working, demonstrable prototype that follows the fixed pin map and protocol exactly** (one test rig checks every team), plus the report and the video. It is also a portfolio piece: the previous project (ATmega32 smart home) set the quality bar — layered architecture, non-blocking timing, requirement traceability, per-layer test programs, honest documentation. This project must meet that bar on real hardware, scaled to its smaller scope.
+
+**Scope rule: build exactly what the brief asks, and make it solid. Do not add features, messages, pins or modules that the brief does not list.** Extras can only break the test rig. Anything cheap that makes a required feature more reliable is allowed (Section 9).
+
+---
+
+## 2. Toolchain, build and flash (confirmed in Phase 0)
+
+Recommended toolchain; Phase 0 confirms it and records the result in Section 4 and in `docs/toolchain.md`:
+
+- **Editor:** Antigravity (VS Code based) for the firmware.
+- **Build, first choice:** PlatformIO, platform `titiva`. Its Tiva board page lists only the Arduino and LibOpenCM3 frameworks, so **Phase 0 begins with a 10-minute spike**: a register-level bare-metal LED blink (no framework) built with `pio run` and flashed over the LaunchPad's on-board ICDI. If the spike works, PlatformIO is the toolchain.
+- **Build, fallback** (if the spike fails): `arm-none-eabi-gcc` + Makefile, flashing with `lm4flash` or OpenOCD. Keil µVision or CCS only as an optional debugger.
+- **Instructor question (ask once):** must the submitted source open in Keil or CCS? If yes, that requirement decides the submission format.
+- **Android app:** Android Studio, project in `app/`, tested on a real phone over USB debugging (the HC-05 is classic Bluetooth SPP; emulators do not support it). MIT App Inventor (`.aia` in `app/`) is the allowed faster alternative.
+
+Rules whatever the tool:
+- Bare-metal, register-level C. No TivaWare driver library calls, no Energia/Arduino, no RTOS. The only register header allowed is the vendor `tm4c123gh6pm.h`, and it is included **only from MCAL**.
+- The system clock is set in one place (`CLK_voidInit`) and `F_CPU`/`SYSCLK_HZ` is one `#define`. Reset default is the 16 MHz PIOSC; 80 MHz via PLL is optional. Every baud, SysTick and ADC calculation is derived from that define at compile time, or clearly commented.
+- Build after **every** module you add or change; fix all errors and warnings before moving on (warnings-as-errors where the tool allows). "Zero warnings" is part of "done".
+- If you cannot build in this environment, say so and give the user the exact build command to run; never claim a build passed that you did not run.
+- Do not change toolchain settings (clock, optimisation, linker script, startup file) without asking.
+
+---
+
+## 3. How to work in this repo (mandatory workflow)
+
+### Phase 0 — Environment and conventions (no application code)
+1. Ask the open toolchain question (Section 2). Create the project skeleton in `firmware/` for that toolchain.
+2. Fill in Section 4 (Conventions) of this file with the decisions made.
+3. Write `test_mains/test_base.c`: a smoke test of the board only — clock init, onboard RGB LED blink (PF1/PF2/PF3), UART0 (PA0/PA1, the LaunchPad USB virtual COM port) echo/print at 115200, SysTick 1 ms tick printing a counter. Purpose: prove toolchain → flash → board → PC terminal works before anything else is built.
+4. Build, tell the user how to flash and what to see, then **stop and wait**.
+
+### Phase 1 — Design (docs only, then wait for approval)
+Write, in `docs/`, and stop for approval before any firmware:
+- `architecture.md` — layers, modules, who calls whom, scheduler design, every APP state machine (states, events, transitions), data ownership, memory budget.
+- `pin_map.md` — the fixed pin table (Section 7) plus the free pins used for debug/status, and the wiring notes (power, grounds, relay polarity).
+- `uart_protocol.md` — every message (Section 8), with exact formats, timing, and the assumptions of Section 11.
+- `test_plan.md` — numbered **bench test steps** (what to do on the real board/phone, what to see), one or more per requirement ID, plus the traceability table (requirement → steps → module).
+- `hardware_safety.md` — the mains-safety rules and the staged bring-up (Section 10).
+- The list of open decisions of Section 11 with your recommendation for each.
+
+### Phase 2 — Implement bottom-up, one layer at a time
+Order: **MCAL → HAL → SERVICE → APP**. One module at a time: write → build → fix → short summary → next module. **Stop for review after each layer.** Every layer ends with its own test program (below) and its own PR.
+
+### Phase 3 — Integrate
+`main.c` only: init in the right order, enable interrupts, run the super-loop. Run the full acceptance test (every row of `test_plan.md`) with the real phone app, update `architecture.md` and `test_plan.md` to match the real code, and write the project `README.md`.
+
+### Phase 4 — Deliverables
+Report sections, flowcharts, wiring diagrams, demo-video script, release archive (Section 13). The Android app has its own track (Section 12) and starts as soon as Phase 1 freezes the protocol.
+
+### General rules
+- Prefer small, reviewable changes. Never rewrite a working module just to restyle it.
+- Never delete or rename existing files without asking.
+- Every requirement you implement is traceable: put its ID in a comment where it is implemented (e.g. `/* REQ-DOR-02 */`).
+- If a spec point is ambiguous, use the default in Section 11, mark it in the code with `/* ASSUMPTION: ... */`, and list it in your summary. Never silently invent behaviour.
+- **Docs describe the finished system, not the work.** Write `architecture.md` etc. as reference documents ("Status: final" once the code matches), not as a diary of what Claude did. No "Claude/AI did this" wording in docs, code comments or README; the README may mention Claude Code once, in its Tools line, if the user wants.
+- **Trust code over docs, and the brief over both.** When reading existing files, if code and docs disagree, report it.
+- **Distinguish test bugs from code bugs.** A failing check can be a faulty test (previous project: a test's own output filled the UART ring). Before "fixing" a driver, prove the driver is wrong.
+- **Isolate before redesigning.** When hardware misbehaves, build a minimal test bench for that one part before changing the design.
+- Git: ask before the first commit. After the user agrees: one branch per layer (`mcal`, `hal`, `service`, `app`, `integration`), one commit per finished module, a clear message, then a PR. Never push to `main`. Never commit before the user approved the content. Commits are authored by the team member only; no AI co-author or attribution lines.
+- Authorship: the header of every file names its real author (the team member who owns it, Section 14). Never credit a file to "Claude" or leave a placeholder.
+
+### Test program per layer (mandatory)
+- `src/APP/main.c` is the real application. It stays untouched until Phase 3.
+- Every layer ends with `test_mains/test_<layer>.c` plus its own build target/configuration. A test exercises **every module of its layer** and reports:
+  - over UART0 (USB virtual COM, 115200): one line per check `[PASS] <module>: <what>` or `[FAIL] <module>: <what>`, then a summary line;
+  - on the onboard RGB LED: blinking blue = running, solid green = all passed, fast-blinking red = at least one failure.
+- Checks that need the user (touch a wire, move a magnet, warm the LM35, watch a relay LED) print the instruction and the expected result, and use the scheduler tick instead of long delays.
+- Each test file starts with a header comment: parts needed, wiring (matching `docs/pin_map.md`), expected result.
+- **Mains is never connected during layer tests.** Relay tests switch a low-voltage load (LED/buzzer on the relay contacts) or just listen for the click and watch the relay LED.
+- A layer is **done** when its test target and the `app` target both build with zero warnings and the user confirmed the bench results.
+- End each layer with exactly 3 lines for the user: the build command, the file to flash, and what to watch for.
+
+---
+
+## 4. Detected conventions (fill in during Phase 0)
+
+> The previous project used the author's course style; this project continues it so all code looks like one person wrote it. Confirm or adapt each line in Phase 0 and then treat it as fixed.
+
+- Layout: `firmware/lib/{MCAL,HAL,Service}/<MOD>/<MOD>.c`, `<MOD>.h`, `<MOD>_cfg.h`; APP in `firmware/src/APP/`; tests in `firmware/test_mains/`.
+- Types: `u8 u16 u32 s8 s16 s32` from one `std_types.h`; `Bit_math.h` with `SET_BIT/CLR_BIT/GET_BIT/TOG_BIT`.
+- Function naming: `MOD_voidVerbNoun(...)`, `MOD_u8GetX(...)`, e.g. `GPIO_voidSetPinValue`.
+- Config: pins, polarities, periods and sizes are `#define`s in `<MOD>_cfg.h` only — never in APP code, never in a `.c`.
+- Register access: only in MCAL, only via the vendor header.
+- Header guards, include order, comment block, indentation, brace style: _fill in from the first file written, then keep identical_.
+- Interrupts: handlers use the exact names from the startup file (`SysTick_Handler`, `UART1_Handler`, …). MCAL stores a callback pointer; the layer above registers its function (`MOD_voidSetCallBack_X`). Handlers do no real work.
+- Return values: small `u8` status where a call can fail, otherwise `void`.
+- Toolchain chosen: _fill in_.
+
+### Expertise level
+Plain C, readable, well commented, no clever tricks. Do not introduce what the project does not need (RTOS, dynamic memory, `printf`, function-pointer dispatch tables, heavy macros, floating point). If something non-obvious is clearly needed, explain it in one short comment and in your summary.
+
+---
+
+## 5. Architecture
+
+| Layer | Modules |
+|---|---|
+| **APP** | `APPLIANCE` (lamp + plug), `DOOR`, `CLIMATE` (temperature, limit, alarm), `PROTO` (command parsing, replies, periodic reports) |
+| **SERVICE** | `SCHED` (tick + task flags), `RINGBUF`, `CMD` (line assembly + parsing), `MAVG` (moving average), `FMT` (number → text) |
+| **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1) |
+| **MCAL** | `CLK`, `GPIO`, `UART` (UART1 for HC-05, UART0 for debug), `ADC`, `SYSTICK`, `NVIC`/interrupt enable |
+
+Rules:
+- A layer only calls the layer directly below it (APP may also use SERVICE). MCAL never includes HAL/APP headers.
+- HAL modules hide pins and chips. **APP never touches a register, a port or a pin number.**
+- Add a module only when a requirement needs it. If the list above is larger than the code needs, drop modules — do not invent work.
+- `main.c` does only: init everything, enable interrupts, run the super-loop that dispatches scheduler tasks.
+
+### Timing model (no blocking delays)
+- **SysTick** gives a 1 ms tick: reload = `SYSCLK_HZ / 1000 - 1`. The handler only increments the tick and sets task flags.
+- Super-loop tasks: 10 ms (door-switch debounce, parser), 100 ms (LM35 sample), 1 s (temperature report, alarm evaluation). Task periods are named constants.
+- Every APP module is a non-blocking state machine: it keeps its state and returns. No `while` waiting on hardware, no busy-wait delay longer than a few microseconds (and none after init).
+- UART1 RX: RX interrupt into a ring buffer, parsed in the loop. UART1 TX: TX ring buffer drained by the TX interrupt (or the FIFO), so a long message never blocks the loop.
+- Variables shared between an ISR and the loop are `volatile`. On Cortex-M4 an aligned 32-bit read is atomic; anything larger than 32 bits, or a read-modify-write, is protected.
+- Integer maths only. LM35 with a 3.3 V ADC reference and 12 bits: `temp_x10 = adc * 3300 / 4096` (tenths of a degree, because 10 mV = 1 °C and 1 mV = 0.1 °C).
+
+### Memory
+Small project: state the flash/RAM figures in `architecture.md` after the build. No dynamic memory. Text constants in flash (`const`), buffers sized by named constants.
+
+---
+
+## 6. Requirements (with IDs)
+
+### System — REQ-SYS
+- **SYS-01** Board = TM4C123GH6PM LaunchPad. Use exactly the pin map of Section 7. Onboard LEDs/switches and UART0 (virtual COM) may be used for status and debug.
+- **SYS-02** **Safe start:** both relays are OFF from reset until the first valid command. The pin level is written before the pin is made an output, so the relay never pulses at boot.
+- **SYS-03** Non-blocking firmware: Section 5 timing model.
+- **SYS-04** Everything derives from one clock define.
+
+### Lamp / plug — REQ-LMP, REQ-PLG
+- **LMP-01** `LAMP:1` / `LAMP:0` switches the lamp relay (PA2); reply `ACK:LAMP:1` / `ACK:LAMP:0`.
+- **LMP-02** (hardware) Relay contacts in parallel with the manual switch; the manual switch keeps working. The firmware reports the **relay** state, not the lamp state (document this in the report).
+- **PLG-01** `PLUG:1` / `PLUG:0` switches the plug relay (PA3); reply `ACK:PLUG:x`. (Hardware) relay in series with the live wire: off = no power.
+
+### Door — REQ-DOR
+- **DOR-01** Door state from PA4 (switch to GND, internal pull-up). Open/closed mapping is a config constant, verified on the real sensor.
+- **DOR-02** Debounced. `DOOR:OPEN` / `DOOR:CLOSED` is sent on **every** change.
+- **DOR-03** (app) Every change is stored with the **phone's** clock time and shown as a list.
+
+### Temperature — REQ-TMP, REQ-LIM
+- **TMP-01** LM35 on PE3 (AIN0), ADC0, 10 mV/°C, powered from the external 5 V supply, common ground.
+- **TMP-02** `TEMP:27.5` sent every second (one decimal). Value = average of the last N samples (N and the sample period are config constants; default 100 ms × 10).
+- **LIM-01** `LIMIT:30` sets the limit (any whole number); reply `ACK:LIMIT:30`.
+- **LIM-02** `ALARM:1` when temperature > limit, `ALARM:0` when it returns to ≤ limit. Sent on change, and re-evaluated at once when the limit changes.
+- **LIM-03** (app) Above the limit the app shows an alert.
+
+### Communication — REQ-COM
+- **COM-01** HC-05 on UART1, PB0 = U1Rx (HC-05 TXD), PB1 = U1Tx (HC-05 RXD), 9600 baud, 8N1.
+- **COM-02** ASCII text lines ending in a newline. Accept `\n` and `\r\n`; ignore empty lines; a line longer than the buffer is discarded up to its newline (resync).
+- **COM-03** `STATUS?` → the board replies with lamp, plug, door, temperature and alarm state (format: Section 8).
+- **COM-04** Every accepted command is confirmed with `ACK:` + the command received.
+
+### Android app — REQ-APP
+- **APP-01** Lamp and plug switches. **APP-02** Door status shown. **APP-03** Temperature shown, refreshed every second. **APP-04** Limit setting and alert. **APP-05** Door log with phone-clock times, shown as a list. **APP-06** Connects to the HC-05 (classic Bluetooth serial/SPP) and follows the protocol exactly; asks `STATUS?` on connect.
+
+### Deliverables — REQ-DEL
+- **DEL-01** One compressed file: firmware project folder + app project. **DEL-02** 5-minute video showing **every** requirement working on the real prototype. **DEL-03** One PDF report: contribution of each member, flowcharts of the main program flow, component list and wiring diagrams, prototype photos, problems faced and how they were solved.
+
+---
+
+## 7. Fixed pin map (from the brief — do not change)
+
+| Component | Module pin | TM4C123 pin |
+|---|---|---|
+| Lamp relay module | IN | PA2 |
+| Plug relay module | IN | PA3 |
+| Magnetic door switch | one wire (other wire to GND) | PA4 |
+| LM35 | OUT | PE3 (AIN0) |
+| HC-05 | TXD | PB0 (U1Rx) |
+| HC-05 | RXD | PB1 (U1Tx) |
+
+Free for status/debug only: PF1 red, PF2 blue, PF3 green LED; PF4 SW1, PF0 SW2 (PF0 needs the GPIO unlock sequence — avoid unless needed); PA0/PA1 = UART0 virtual COM. **Do not use PC0–PC3 (JTAG/debug).**
+
+Power: relays, LM35 and HC-05 run from the **external 5 V supply (≥ 1 A)**; its GND is connected to a LaunchPad GND so all grounds are common; the LaunchPad itself is powered by USB.
+
+---
+
+## 8. Bluetooth protocol (from the brief)
+
+9600 baud, ASCII lines, newline-terminated.
+
+| Direction | Message | Meaning |
+|---|---|---|
+| App → board | `LAMP:1` / `LAMP:0` | lamp relay on / off |
+| App → board | `PLUG:1` / `PLUG:0` | plug relay on / off |
+| App → board | `LIMIT:30` | temperature limit (whole number, °C) |
+| App → board | `STATUS?` | ask for the full state |
+| Board → app | `TEMP:27.5` | room temperature, every second |
+| Board → app | `DOOR:OPEN` / `DOOR:CLOSED` | on every door change |
+| Board → app | `ALARM:1` / `ALARM:0` | above the limit / back to or below it |
+| Board → app | `ACK:LAMP:1` | confirms a command, repeats it |
+
+The brief does not give the exact `STATUS?` reply. Section 11 sets the default.
+
+---
+
+## 9. Reliability extras that ARE allowed (cheap, interface-neutral)
+
+- Relays forced OFF first thing after reset (SYS-02).
+- Door switch: internal pull-up, debounce (e.g. state must be stable for 3 × 10 ms), report only changes.
+- LM35: average of several samples; if readings jitter, a 100 nF capacitor at the ADC input plus averaging. Hardware ADC oversampling is allowed.
+- Parser: fixed line buffer, overflow resync, tolerant of `\r`.
+- Debug output on UART0 (not on the Bluetooth link).
+
+Not allowed: new messages on the Bluetooth link, new pins, anything that changes the protocol, features outside the brief (login, display, EEPROM, extra sensors…). Optional last-minute idea only if everything else is done and verified: store the limit in the Tiva's internal EEPROM.
+
+---
+
+## 10. Hardware safety and staged bring-up
+
+- 220 V mains: wire with **everything unplugged**, mains side checked by the supervisor/an experienced person before the first power-up; use an enclosure or panel with covered terminals; no exposed mains screws.
+- Stage 1: board + USB only (Phase 0 smoke test). Stage 2: add the external 5 V supply, HC-05, LM35, door switch — low voltage only. Stage 3: relay modules switching a **low-voltage load** (LED + resistor or a 5 V buzzer on the contacts). Stage 4: only after Stage 3 passes completely, wire the mains side (lamp, plug) and run the acceptance test.
+- Relay modules differ: many are **active-low**. The polarity is a `#define` in `RELAY_cfg.h`; "OFF" means whatever de-energises the relay. Verify with the module's LED before connecting any load. If a 3.3 V pin cannot drive the module, say so and propose the fix (module jumper/transistor) instead of changing the pin.
+- Never feed 5 V into a Tiva pin. HC-05 data pins are 3.3 V; the LM35 output stays below 1.5 V in this range.
+- Record every safety-relevant observation for the report ("Problems faced").
+
+---
+
+## 11. Open decisions — defaults to use unless the user says otherwise
+
+1. **`STATUS?` reply format:** five lines, reusing existing messages, so the app needs no new parser: `LAMP:x`, `PLUG:x`, `DOOR:OPEN|CLOSED`, `TEMP:xx.x`, `ALARM:x`. No `ACK:` for `STATUS?` (the reply is the confirmation).
+2. **Default limit before the app sets one:** 30 °C (the brief's example). `/* ASSUMPTION */`
+3. **Unknown or malformed command:** ignored silently (no new message types on the link).
+4. **Line terminator sent by the board:** `\n`; the board accepts `\n` and `\r\n`.
+5. **Door polarity:** magnet near the sensor = circuit closed = pin low = door CLOSED. Confirm on the real sensor; it is one `#define`.
+6. **Relay polarity:** active-low until the module is tested (Stage 3).
+7. **System clock:** 16 MHz default (PIOSC); 80 MHz PLL only if the team needs it.
+8. **Limit range:** accept any integer that fits `s16`; reject non-numeric text.
+9. **TEMP rounding:** truncate toward zero, one decimal.
+10. **Toolchain:** decided in Phase 0 (Section 2).
+11. **App tool:** the team's choice (MIT App Inventor with its Bluetooth client is the fastest for classic SPP; Android Studio if the team prefers). HC-05 is classic Bluetooth, not BLE.
+12. **Alert on the app side:** visible on-screen alert plus optional sound/vibration (team's choice; not a firmware matter).
+
+---
+
+## 12. App track (parallel, owned by the app members)
+
+The app only needs `docs/uart_protocol.md` frozen. It can be tested before the board exists with a Bluetooth serial terminal app on a second phone, or by pairing the HC-05 to a PC serial terminal. Keep the app source in `app/`. App tasks: pairing/connect screen, switches, status labels, limit input, alert, door log list with phone timestamps (persist the log if time allows), clean handling of disconnect/reconnect. The app must tolerate `\r\n` and partial lines.
+
+---
+
+## 13. Report, video and release
+
+- `report/sections/` has one source file per report section (contributions, flowcharts, components, wiring, photos, problems/solutions); figures in `report/figures/`; the final PDF is built from them.
+- Flowcharts: main program flow (init → loop → tasks), the protocol parser, the door debounce, the alarm logic. Draw them as proper diagrams from the real code.
+- Wiring diagram and photos in `hardware/`. Keep a "problems and fixes" log from Phase 0 onward (`docs/problems_log.md`) — it becomes a report section for free.
+- Demo video script: one scene per requirement in the order of Section 1, on the real prototype, with the phone screen visible. Rehearse from `test_plan.md`'s acceptance steps.
+- Large media (video, raw photos) stay out of git (see `.gitignore`); keep a link or a copy in the release archive.
+
+---
+
+## 14. Team ownership
+
+The previous project was solo. This one is a team of 4–6, so parallel work needs **frozen interfaces and clear owners**. Fill in names in Phase 1 and keep `docs/ownership.md` current.
+
+| Area | Owner (fill in) | Notes |
+|---|---|---|
+| Firmware architecture, MCAL | | owns `architecture.md`, reviews every PR |
+| HAL + hardware wiring/safety | | relays, LM35, door switch, power, enclosure |
+| SERVICE + APP firmware | | scheduler, parser, state machines |
+| Android app | | Section 12 |
+| Test + video | | `test_plan.md`, acceptance run, video |
+| Report | | collects problems log, figures, flowcharts |
+
+Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; the architecture owner (or the user) reviews before merge. The user decides which of these roles to take; do not assume.
+
+---
+
+## 15. Definition of done — checklist for every module and every layer
+
+- [ ] Builds with zero warnings; test target and `app` target both build.
+- [ ] Matches the conventions of Section 4.
+- [ ] No blocking delays beyond Section 5; ISRs only set flags/move bytes.
+- [ ] No register access or pin number in APP code; no pin number outside `_cfg.h`.
+- [ ] ISR-shared variables are `volatile`, larger reads protected.
+- [ ] Requirement IDs commented where implemented; assumptions marked.
+- [ ] `docs/test_plan.md` has the bench steps for the module; the layer's test program covers it; the user ran it on the board and reported the result.
+- [ ] Safety: no mains connected during any layer test.
+- [ ] Docs are written as final reference, not as a work log; authors in file headers are real.

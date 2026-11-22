@@ -1,0 +1,31 @@
+# build outputs
+Debug/
+Release/
+Objects/
+Listings/
+build/
+.pio/
+*.o
+*.d
+*.elf
+*.axf
+*.out
+*.map
+*.lst
+
+# IDE / tool state
+.vscode/
+.idea/
+*.uvguix.*
+.settings/
+.metadata/
+
+# large media stays out of git (link it or put it in the release)
+media/*.mp4
+media/*.mov
+media/*.mkv
+hardware/photos/raw/
+
+# local Claude Code files
+CLAUDE.local.md
+.claude/
