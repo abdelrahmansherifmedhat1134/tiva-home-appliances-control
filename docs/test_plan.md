@@ -1,0 +1,134 @@
+# Test plan
+
+Project: Home Appliances Control (CSE322, Fall 2026)
+Author: Abdelrahman Sherif Medhat
+Status: design baseline. Each step's result column is filled in when the step is run on the board.
+
+Every requirement of CLAUDE.md §6 is covered by at least one bench step (Section 7). Wiring: `pin_map.md`. Bring-up stages and safety: `hardware_safety.md`. **No mains during the layer tests (Sections 2–5).**
+
+---
+
+## 1. Test programs
+
+| Program (IAR configuration) | Main file | Stage | Covers |
+|---|---|---|---|
+| `test_base` | `test_mains/test_base.c` | 1 | toolchain, clock, UART0, SysTick, LED, chip ID (passed in Phase 0) |
+| `test_mcal` | `test_mains/test_mcal.c` | 1 (+ jumper wires) | CLK, GPIO, UART, ADC, SYSTICK, NVIC |
+| `test_hal` | `test_mains/test_hal.c` | 2–3 | RELAY, DOORSW, LM35, LED, BT |
+| `test_service` | `test_mains/test_service.c` | 1 | SCHED, CMD, MAVG, FMT, RINGBUF |
+| `test_app` | `test_mains/test_app.c` | 3 | APPLIANCE, DOOR, CLIMATE, PROTO |
+| `app` | `src/APP/main.c` | 4 | acceptance (Section 6) |
+
+Common output rules: UART0 at 115200 8N1 (LaunchPad virtual COM port). One line per check, `[PASS] <module>: <what>` or `[FAIL] <module>: <what>`, then `SUMMARY: <p> passed, <f> failed`. LED: blinking blue while running, solid green when all passed, fast-blinking red on any failure. A manual check prints `[TODO] <instruction> -> expect <result>` and waits (by the scheduler tick, not a delay) for the event or a timeout of 20 s, which counts as a failure.
+
+Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone app such as "Serial Bluetooth Terminal", or the PC paired with the HC-05); multimeter; a jumper wire; the door magnet; a warm finger or hair dryer on low for the LM35.
+
+## 2. MCAL — `test_mcal` (Stage 1)
+
+| Step | Action | Expected | Result |
+|---|---|---|---|
+| T-MCAL-01 | Flash, open the terminal, reset | Banner; `[PASS] CLK: MOSC selected` (RCC reads OSCSRC = MOSC, BYPASS = 1) | |
+| T-MCAL-02 | (automatic) count SysTick ticks over a UART-timed interval and print `tick=` every second for 10 s; compare with a phone stopwatch | `[PASS] SYSTICK: 1000 ticks per second`; 10 printed seconds = 10 s ± 0.1 s | |
+| T-MCAL-03 | (automatic) GPIO: drive PF1/PF2/PF3 one by one | Red, blue, green each lit 0.5 s; `[PASS] GPIO: output` | |
+| T-MCAL-04 | Jumper PA2 → PA4 (both 3.3 V logic). Test drives PA2 high/low, reads PA4 | `[PASS] GPIO: PA2 -> PA4 high`, `... low` | |
+| T-MCAL-05 | Remove the jumper. Test enables the PA4 pull-up and reads it; then asks to touch PA4 to GND | Open: reads 1; touched: reads 0 → `[PASS] GPIO: pull-up` | |
+| T-MCAL-06 | Type characters in the terminal | Echoed through the UART0 RX/TX rings; `[PASS] UART0: echo` after the test sees `ok\n` typed | |
+| T-MCAL-07 | Jumper PB1 → PB0 (UART1 loopback, 9600). Test sends a 100-byte pattern | Same 100 bytes received, `[PASS] UART1: loopback 100 bytes`; main loop never blocked (tick printing continues) | |
+| T-MCAL-08 | Jumper PE3 → GND, then PE3 → 3.3 V (J1.1) | ADC ≤ 10 counts, then ≥ 4085 counts; `[PASS] ADC: 0 V`, `[PASS] ADC: 3.3 V`. Proves sampling with MOSC system clock + PIOSC ADC clock (errata ADC#08) | |
+| T-MCAL-09 | (automatic) 1000 conversions in a row | No stuck or zero conversion; `[PASS] ADC: 1000 conversions` | |
+| T-MCAL-10 | (automatic) NVIC: UART1 interrupt enabled, global enable/disable | Loopback of T-MCAL-07 needs the interrupt; with global disable no byte arrives, after enable they do → `[PASS] NVIC` | |
+| T-MCAL-11 | Build both `test_mcal` and `app` | 0 errors, 0 warnings | |
+
+## 3. SERVICE — `test_service` (Stage 1, no external parts)
+
+| Step | Check (automatic) | Expected |
+|---|---|---|
+| T-SRV-01 | RINGBUF: fill to capacity, one more push fails, pop in order, wrap-around | `[PASS] RINGBUF: ...` (4 checks) |
+| T-SRV-02 | SCHED: feed tick values 0…3000 ms, count due events | 300 × 10 ms, 30 × 100 ms, 3 × 1 s; also correct across the `u32` wrap (start at 0xFFFFF000) |
+| T-SRV-03 | CMD valid lines: `LAMP:1`, `LAMP:0`, `PLUG:1`, `PLUG:0`, `LIMIT:30`, `LIMIT:-5`, `LIMIT:0`, `LIMIT:32767`, `LIMIT:-32768`, `STATUS?` | Correct type and value each |
+| T-SRV-04 | CMD `\r\n` ending, empty lines, `\r` alone | Same results as `\n`; empty lines give no command |
+| T-SRV-05 | CMD invalid: `lamp:1`, `LAMP:2`, `LAMP: 1`, `LAMP:10`, `LIMIT:`, `LIMIT:abc`, `LIMIT:+5`, `LIMIT:32768`, `LIMIT:1.5`, `STATUS`, `HELLO` | `CMD_INVALID` each |
+| T-SRV-06 | CMD overflow: 40 characters + `\n`, then `LAMP:1\n` | First line dropped, `LAMP:1` parsed (resync) |
+| T-SRV-07 | MAVG: 10 values, partial window, negative values | Averages equal precomputed values, truncated toward zero |
+| T-SRV-08 | FMT: 275 → `27.5`, 90 → `9.0`, 0 → `0.0`, −4 → `-0.4`, −123 → `-12.3`, 1500 → `150.0`; S16 text for −32768 and 32767 | Exact strings |
+| T-SRV-09 | Build `test_service` and `app` | 0 errors, 0 warnings |
+
+## 4. HAL — `test_hal` (Stages 2 and 3)
+
+| Step | Action | Expected | Result |
+|---|---|---|---|
+| T-HAL-01 | Relay module powered from 5 V, IN1/IN2 on PA2/PA3, low-voltage load on contacts. Reset the board 5 times and power-cycle it 3 times | No click, no relay LED at any time before the test switches them (SYS-02) | |
+| T-HAL-02 | Test switches lamp relay ON 2 s, OFF; then plug relay | Each relay clicks, its LED lights and the load turns on only during ON; release is clean (no chatter) at 3.3 V high or after the fix of `hardware_safety.md` §4 | |
+| T-HAL-03 | Door: magnet away, then near, then away | `OPEN`, `CLOSED`, `OPEN` printed, one line per change (polarity per decision 5) | |
+| T-HAL-04 | Door: tap the switch wire on/off fast for 2 s (bounce) | Only the final stable state is reported; no burst of changes shorter than 30 ms | |
+| T-HAL-05 | LM35 at room temperature, compare with a room thermometer | Printed value within ±2 °C of the thermometer | |
+| T-HAL-06 | Warm the LM35 with a finger for 20 s | Value rises by several °C, falls again after release | |
+| T-HAL-07 | LED: test cycles red, green, blue | Each colour visible | |
+| T-HAL-08 | Pair a phone/PC Bluetooth terminal with the HC-05 (PIN usually 1234), connect | Terminal shows `BT test ready` sent by the board | |
+| T-HAL-09 | Type `hello` + newline in the Bluetooth terminal | UART0 terminal shows the received bytes `hello`; board answers `echo:hello` on Bluetooth | |
+| T-HAL-10 | HC-05 TXD idle level measured with a multimeter (before wiring PB0) | ≤ 3.6 V (record the value) | |
+| T-HAL-11 | Build `test_hal` and `app` | 0 errors, 0 warnings | |
+
+## 5. APP — `test_app` (Stage 3, low-voltage load, Bluetooth terminal)
+
+`test_app` runs the real APP modules and scheduler; it mirrors every Bluetooth line received and sent on UART0 and runs automatic checks of the alarm logic with fixed temperature values.
+
+| Step | Action (Bluetooth terminal unless stated) | Expected on the Bluetooth terminal | Result |
+|---|---|---|---|
+| T-APP-01 | Reset with the relays connected | No relay click; first `TEMP:` about 1 s after reset; no `DOOR:` at start | |
+| T-APP-02 | `LAMP:1`, `LAMP:0`, `PLUG:1`, `PLUG:0` | `ACK:LAMP:1`, … each; relay and load follow | |
+| T-APP-03 | `STATUS?` with lamp on, plug off, door closed | `LAMP:1`, `PLUG:0`, `DOOR:CLOSED`, `TEMP:xx.x`, `ALARM:0` in this order | |
+| T-APP-04 | Watch for 30 s | `TEMP:` once per second (30 ± 1 lines), one decimal | |
+| T-APP-05 | Open and close the door 5 times | 10 `DOOR:` lines alternating, none missing | |
+| T-APP-06 | `LIMIT:<room − 2>` | `ACK:LIMIT:<n>` then `ALARM:1` immediately | |
+| T-APP-07 | `LIMIT:<room + 5>` | `ACK:LIMIT:<n>` then `ALARM:0` immediately | |
+| T-APP-08 | `LIMIT:<room + 1>`, warm the LM35 | `ALARM:1` right after the first `TEMP:` above the limit; `ALARM:0` after cooling to ≤ limit | |
+| T-APP-09 | Send `lamp:1`, `LAMP:2`, `LIMIT:abc`, a 40-character line, then `LAMP:1` | No reply to the four invalid lines; `ACK:LAMP:1` to the last | |
+| T-APP-10 | Send `LAMP:1` with `\r\n` ending (terminal setting CR+LF) | `ACK:LAMP:1` | |
+| T-APP-11 | (automatic) CLIMATE evaluation: limit 30, temps 29.9 / 30.0 / 30.1 / 30.0 | alarm 0 / 0 / 1 / 0, events only on change → `[PASS]` | |
+| T-APP-12 | Build `test_app` and `app` | 0 errors, 0 warnings | |
+
+## 6. Acceptance — `app` with the phone app (Stage 4, mains connected after the supervisor's check)
+
+These steps are also the demo-video script, in the order of the brief.
+
+| Step | Action | Expected | Result |
+|---|---|---|---|
+| AT-01 | Power up board and modules, open the app, connect | App connects, sends `STATUS?`, shows lamp, plug, door, temperature, alarm state; both relays off | |
+| AT-02 | App lamp switch ON, then OFF | Lamp lights / goes off; app switch follows the `ACK:` | |
+| AT-03 | Relay OFF: use the manual switch on and off; then relay ON with the manual switch off | Manual switch lights the lamp with the relay off; relay lights it with the switch off (parallel wiring) | |
+| AT-04 | App plug switch ON, then OFF, with a lamp/charger in the plug; measure with a tester at OFF | Load runs only when ON; **no voltage at the socket when OFF** | |
+| AT-05 | Open and close the door | App door label follows within 0.1 s | |
+| AT-06 | Watch the temperature 10 s, then warm the LM35 | Value refreshes every second; rises when warmed | |
+| AT-07 | Set a limit below the room temperature in the app | App shows the alert at once; set a limit above: alert clears | |
+| AT-08 | Limit just above room temperature, warm the LM35 | Alert appears when the temperature passes the limit, clears after cooling | |
+| AT-09 | Open/close the door 3 times, open the log | 6 entries with the phone's date and time, in order | |
+| AT-10 | Turn Bluetooth off on the phone, change the door state, reconnect | App reconnects, `STATUS?` shows the current state; log kept | |
+| AT-11 | Reset the board with the lamp on | Lamp goes off and stays off until a new command; app sees `TEMP:` resume | |
+| AT-12 | Run for 10 minutes | No freeze; `TEMP:` every second throughout | |
+
+## 7. Traceability
+
+| Requirement | Implemented in (modules) | Bench steps |
+|---|---|---|
+| SYS-01 board, pin map | all `_cfg.h`, `pin_map.md` | T-MCAL-04/07/08, T-HAL-01…10 |
+| SYS-02 safe start | RELAY, APPLIANCE, `main.c` init order | T-HAL-01, T-APP-01, AT-11 |
+| SYS-03 non-blocking | SYSTICK, SCHED, UART rings, all tasks | T-MCAL-07, T-SRV-02, T-APP-04, AT-12 |
+| SYS-04 one clock define | `SYS_cfg.h`, CLK, UART, SYSTICK | T-MCAL-01/02/07 |
+| LMP-01 lamp command | PROTO, CMD, APPLIANCE, RELAY | T-HAL-02, T-APP-02, AT-02 |
+| LMP-02 parallel manual switch | hardware wiring; relay state reported | AT-03 |
+| PLG-01 plug command, no power when off | PROTO, CMD, APPLIANCE, RELAY; series wiring | T-HAL-02, T-APP-02, AT-04 |
+| DOR-01 door from PA4 | DOORSW, GPIO | T-MCAL-05, T-HAL-03 |
+| DOR-02 debounced, every change sent | DOORSW, DOOR, PROTO | T-HAL-04, T-APP-05, AT-05 |
+| DOR-03 phone-time log | Android app | AT-09 |
+| TMP-01 LM35 on PE3 | LM35, ADC, CLK (ADC clock) | T-MCAL-08/09, T-HAL-05/06 |
+| TMP-02 `TEMP:` each second, averaged | CLIMATE, MAVG, FMT, PROTO, SCHED | T-SRV-07/08, T-APP-04, AT-06 |
+| LIM-01 `LIMIT:` + ACK | CMD, PROTO, CLIMATE | T-SRV-03/05, T-APP-06/07 |
+| LIM-02 `ALARM:` on change, at once on limit change | CLIMATE, PROTO | T-APP-06/07/08/11 |
+| LIM-03 app alert | Android app | AT-07, AT-08 |
+| COM-01 HC-05 on UART1 9600 | UART, BT | T-MCAL-07, T-HAL-08/09 |
+| COM-02 lines, `\r\n`, empty, resync | CMD | T-SRV-04/06, T-APP-09/10 |
+| COM-03 `STATUS?` | PROTO | T-APP-03, AT-01 |
+| COM-04 `ACK:` | PROTO | T-APP-02/06/07 |
+| APP-01 … APP-06 | Android app | AT-01 … AT-10 |
+| DEL-02 demo video | — | Section 6 order is the video script |
