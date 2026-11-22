@@ -309,12 +309,12 @@ The previous project was solo. This one is a team of **5**, so parallel work nee
 | Role | Owner | Owns |
 |---|---|---|
 | R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
-| R2 Hardware + HAL | _Member 2 (name pending)_ | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`; wiring, power, panel, mains safety |
-| R3 SERVICE + APP firmware, protocol | _Member 3 (name pending)_ | `uart_protocol.md`, SERVICE, `RINGBUF`, APP modules, `test_service`, `test_app` |
-| R4 Android app | _Member 4 (name pending)_ | `app/` (Section 12) |
-| R5 Test, video, report | _Member 5 (name pending)_ | `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
+| R2 Hardware + HAL | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`; wiring, power, panel, mains safety |
+| R3 SERVICE + APP firmware, protocol | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP modules, `test_service`, `test_app` |
+| R4 Android app | Omar Ahmed | `app/` (Section 12) |
+| R5 Test, video, report | Omar Khaled | `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
 
-Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; R1 reviews before merge (a PR from R1 is reviewed by the owner of the area it touches). The `Author:` line of a new file names the owner of its area; never write a pending name into a file header — ask for the name first.
+Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; R1 reviews before merge (a PR from R1 is reviewed by the owner of the area it touches). The `Author:` line of a new file names the owner of its area; names exactly as in this table.
 
 ---
 

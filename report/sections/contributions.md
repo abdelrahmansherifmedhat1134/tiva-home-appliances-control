@@ -7,7 +7,7 @@ The prototype was built by a team of five. All members took part in assembling a
 | Member | Role | Main contributions |
 |---|---|---|
 | Abdelrahman Sherif Medhat | Technical lead: firmware architecture, MCAL and integration | Firmware architecture and layer design; IAR toolchain, project, start-up and linker files; MCAL drivers (clock, GPIO, UART, ADC, SysTick, NVIC) and their test program; board bring-up and silicon-errata analysis (clock choice for the ADC); integration of `main.c`; review of every pull request. |
-| _Member 2_ | Hardware and HAL | Pin map and wiring; power and grounding; relay, door-switch, LM35, LED and HC-05 drivers and their test program; panel and enclosure; mains-safety checklist and staged bring-up. |
-| _Member 3_ | Services, application firmware and protocol | Bluetooth protocol specification; scheduler, command parser, moving average and number formatting; lamp/plug, door, climate and protocol application modules; service and application test programs. |
-| _Member 4_ | Android app | Android app: Bluetooth connection, lamp and plug switches, door and temperature display, limit setting and alert, door log with phone timestamps. |
-| _Member 5_ | Test, video and report | Test plan and bench results, acceptance test, demo-video script and recording, report assembly, flowcharts and problems log. |
+| Omar Ashraf | Hardware and HAL | Pin map and wiring; power and grounding; relay, door-switch, LM35, LED and HC-05 drivers and their test program; panel and enclosure; mains-safety checklist and staged bring-up. |
+| Zeyad Osama | Services, application firmware and protocol | Bluetooth protocol specification; scheduler, command parser, moving average and number formatting; lamp/plug, door, climate and protocol application modules; service and application test programs. |
+| Omar Ahmed | Android app | Android app: Bluetooth connection, lamp and plug switches, door and temperature display, limit setting and alert, door log with phone timestamps. |
+| Omar Khaled | Test, video and report | Test plan and bench results, acceptance test, demo-video script and recording, report assembly, flowcharts and problems log. |

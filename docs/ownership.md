@@ -21,10 +21,10 @@ Rules (CLAUDE.md §14):
 | # | Role | Member | Owns (files and documents) | Requirements |
 |---|---|---|---|---|
 | R1 | **Technical lead: firmware architecture, MCAL and integration** | **Abdelrahman Sherif Medhat** | `docs/architecture.md`, `docs/toolchain.md`, IAR project and startup/linker files, `lib/Common/`, MCAL (`CLK`, `GPIO`, `UART`, `ADC`, `SYSTICK`, `NVIC`), `test_mains/test_base.c`, `test_mains/test_mcal.c`, `src/APP/main.c` (integration), `README.md`. Reviews and merges every PR. | SYS-01…04, COM-01 (driver level), TMP-01 (ADC) |
-| R2 | Hardware and HAL | _Member 2 — name to be filled in_ | `docs/pin_map.md`, `docs/hardware_safety.md`, `hardware/` (wiring diagram, photos), HAL (`RELAY`, `DOORSW`, `LM35`, `LED`, `BT`), `test_mains/test_hal.c`. Panel, enclosure, power and mains-safety checklist. | SYS-02, LMP-02, PLG-01 (wiring), DOR-01, TMP-01, COM-01 |
-| R3 | Services, application firmware and protocol | _Member 3 — name to be filled in_ | `docs/uart_protocol.md`, SERVICE (`SCHED`, `CMD`, `MAVG`, `FMT`) and `lib/Common/RINGBUF`, APP (`APPLIANCE`, `DOOR`, `CLIMATE`, `PROTO`), `test_mains/test_service.c`, `test_mains/test_app.c`. | LMP-01, PLG-01, DOR-02, TMP-02, LIM-01, LIM-02, COM-02…04 |
-| R4 | Android app | _Member 4 — name to be filled in_ | `app/` (whole project): connection, switches, door and temperature display, limit and alert, door log. | APP-01…06, DOR-03, LIM-03 |
-| R5 | Test, video and report | _Member 5 — name to be filled in_ | `docs/test_plan.md` (bench results), acceptance run, demo-video script and recording, `report/` (sections, figures, flowcharts, final PDF), `docs/problems_log.md` (collects the entries). | DEL-01…03, every AT-* step |
+| R2 | Hardware and HAL | Omar Ashraf | `docs/pin_map.md`, `docs/hardware_safety.md`, `hardware/` (wiring diagram, photos), HAL (`RELAY`, `DOORSW`, `LM35`, `LED`, `BT`), `test_mains/test_hal.c`. Panel, enclosure, power and mains-safety checklist. | SYS-02, LMP-02, PLG-01 (wiring), DOR-01, TMP-01, COM-01 |
+| R3 | Services, application firmware and protocol | Zeyad Osama | `docs/uart_protocol.md`, SERVICE (`SCHED`, `CMD`, `MAVG`, `FMT`) and `lib/Common/RINGBUF`, APP (`APPLIANCE`, `DOOR`, `CLIMATE`, `PROTO`), `test_mains/test_service.c`, `test_mains/test_app.c`. | LMP-01, PLG-01, DOR-02, TMP-02, LIM-01, LIM-02, COM-02…04 |
+| R4 | Android app | Omar Ahmed | `app/` (whole project): connection, switches, door and temperature display, limit and alert, door log. | APP-01…06, DOR-03, LIM-03 |
+| R5 | Test, video and report | Omar Khaled | `docs/test_plan.md` (bench results), acceptance run, demo-video script and recording, `report/` (sections, figures, flowcharts, final PDF), `docs/problems_log.md` (collects the entries). | DEL-01…03, every AT-* step |
 
 A pull request from R1 is reviewed by the owner of the area it touches (for example R3 for a change to `main.c` that calls the APP modules).
 
