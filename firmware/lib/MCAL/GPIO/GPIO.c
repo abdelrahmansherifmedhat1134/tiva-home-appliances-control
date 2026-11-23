@@ -18,10 +18,16 @@
  *   - 10.4 Table 10-6 "GPIO Register Map": offsets used below.
  *   - 10.5 Register 1 GPIODATA: "values written in the GPIODATA register
  *     are transferred onto the GPIO port pins if the respective pins have
- *     been configured as outputs through the GPIODIR register". A value
- *     written while the pin is an input is therefore driven as soon as
- *     DIR is set; GPIO_voidSetPinDirection does not touch DATA (REQ
- *     SYS-02). The bench test T-MCAL-04 checks this on the real pins.
+ *     been configured as outputs through the GPIODIR register".
+ *     Measured on this board (T-MCAL-04): a value written while the pin is
+ *     an input is NOT kept; when the pin becomes an output it drives the
+ *     level last written while it was an output (0 after reset).
+ *   - 10.5 Register 18 GPIODEN: with DEN = 0 the pin is "undriven
+ *     (tristate)" and does "not drive a logic value on the pin".
+ *     Safe start (REQ SYS-02) therefore uses GPIO_voidInitOutputPin:
+ *     DEN = 0 (pin floats), DIR = output, DATA = level (accepted now that
+ *     the pin is an output), DEN = 1: the first level the pin drives is the
+ *     requested one. T-MCAL-04 checks it on the real pins.
  *   - 10.5 GPIOPUR: setting a PUR bit clears the matching PDR bit.
  *   - 5.5 Register 60 RCGCGPIO / Register 108 PRGPIO: clock gate and
  *     peripheral-ready status of each port.
@@ -116,10 +122,9 @@ void GPIO_voidSetPinDirection(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Direction
     {
         Local_pu32Base = Global_apu32PortBase[Copy_u8Port];
 
-        /* [DS] 10.3 steps 2, 3, 6. DATA is not written (REQ SYS-02).
-           ASSUMPTION: the DATA latch keeps a value written while the pin
-           is an input ([DS] 10.5 only says it is driven once the pin is an
-           output); checked on the board by T-MCAL-04. */
+        /* [DS] 10.3 steps 2, 3, 6. DATA is not written: an output starts
+           with the level last written while it was an output (use
+           GPIO_voidInitOutputPin to choose the first level, SYS-02). */
         if (Copy_u8Direction == GPIO_OUTPUT)
         {
             SET_BIT(Local_pu32Base[GPIO_OFS_DIR], Copy_u8Pin);
@@ -131,6 +136,27 @@ void GPIO_voidSetPinDirection(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Direction
         CLR_BIT(Local_pu32Base[GPIO_OFS_AFSEL], Copy_u8Pin);
         CLR_BIT(Local_pu32Base[GPIO_OFS_AMSEL], Copy_u8Pin);
         SET_BIT(Local_pu32Base[GPIO_OFS_DEN],   Copy_u8Pin);
+    }
+}
+
+void GPIO_voidInitOutputPin(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Level)
+{
+    volatile unsigned long *Local_pu32Base;
+
+    if (GPIO_u8IsConfigurable(Copy_u8Port, Copy_u8Pin) != 0U)
+    {
+        Local_pu32Base = Global_apu32PortBase[Copy_u8Port];
+
+        /* REQ SYS-02. [DS] 10.5 GPIODEN: DEN = 0 -> the pin does not drive. */
+        CLR_BIT(Local_pu32Base[GPIO_OFS_DEN],   Copy_u8Pin);
+        CLR_BIT(Local_pu32Base[GPIO_OFS_AFSEL], Copy_u8Pin);
+        CLR_BIT(Local_pu32Base[GPIO_OFS_AMSEL], Copy_u8Pin);
+        /* Output, still undriven; the DATA write is kept now ([DS] 10.5
+           GPIODATA, measured by T-MCAL-04). */
+        SET_BIT(Local_pu32Base[GPIO_OFS_DIR], Copy_u8Pin);
+        GPIO_voidSetPinValue(Copy_u8Port, Copy_u8Pin, Copy_u8Level);
+        /* Drive: the first driven level is Copy_u8Level. */
+        SET_BIT(Local_pu32Base[GPIO_OFS_DEN], Copy_u8Pin);
     }
 }
 

@@ -227,14 +227,11 @@ int main(void)
 
     CLK_voidInit();                                 /* first: MOSC 16 MHz */
 
-    /* On-board LED, all off: level written before the direction. */
+    /* On-board LED, all off from the first driven level. */
     GPIO_voidInitPort(TM_LED_PORT);
-    GPIO_voidSetPinValue(TM_LED_PORT, TM_LED_RED,   GPIO_LOW);
-    GPIO_voidSetPinValue(TM_LED_PORT, TM_LED_BLUE,  GPIO_LOW);
-    GPIO_voidSetPinValue(TM_LED_PORT, TM_LED_GREEN, GPIO_LOW);
-    GPIO_voidSetPinDirection(TM_LED_PORT, TM_LED_RED,   GPIO_OUTPUT);
-    GPIO_voidSetPinDirection(TM_LED_PORT, TM_LED_BLUE,  GPIO_OUTPUT);
-    GPIO_voidSetPinDirection(TM_LED_PORT, TM_LED_GREEN, GPIO_OUTPUT);
+    GPIO_voidInitOutputPin(TM_LED_PORT, TM_LED_RED,   GPIO_LOW);
+    GPIO_voidInitOutputPin(TM_LED_PORT, TM_LED_BLUE,  GPIO_LOW);
+    GPIO_voidInitOutputPin(TM_LED_PORT, TM_LED_GREEN, GPIO_LOW);
 
     /* Jumper pins: PA4 input with pull-up; PA2 stays an input (reset state)
        until T-MCAL-04. */
@@ -435,10 +432,9 @@ static void TM_voidRunStep(void)
         case ST_04_TODO:
             if (TM_u8Print("[TODO] jumper PA2 -> PA4 -> expect [PASS] GPIO: PA2 -> PA4 low/high") != 0U)
             {
-                /* PA2 low (written while still an input), then output.
-                   PA4 has its pull-up: it reads 0 only through the jumper. */
-                GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
-                GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
+                /* PA2 output, low. PA4 has its pull-up: it reads 0 only
+                   through the jumper. */
+                GPIO_voidInitOutputPin(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
                 Global_u32T0 = Global_u32Now;
                 TM_voidGate(ST_04_WAIT);
             }
@@ -483,12 +479,11 @@ static void TM_voidRunStep(void)
             TM_voidCheckStart(Global_u8Ok, "GPIO: PA2 -> PA4 high");
             if (TM_u8CheckSend() != 0U)
             {
-                /* SYS-02 check, part 1: PA2 back to input, PA4 pull-up on
-                   (the wire is pulled high), then write PA2 low while it is
-                   still an input. */
+                /* SYS-02 check, part 1: PA2 back to input (its latch still
+                   holds high from the step above), PA4 pull-up on: the wire
+                   must read high, PA2 drives nothing. */
                 GPIO_voidSetPinPullUp(TM_JMP_PORT, TM_JMP_IN_PIN, GPIO_ENABLE);
                 GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_INPUT);
-                GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
                 TM_voidGoto(ST_04_INPUT);
             }
             break;
@@ -497,7 +492,7 @@ static void TM_voidRunStep(void)
             if (TM_u32Elapsed() >= 2UL)                     /* pull-up settled */
             {
                 Global_u8Ok = (u8)(GPIO_u8GetPinValue(TM_JMP_PORT, TM_JMP_IN_PIN) == GPIO_HIGH);
-                TM_voidCheckStart(Global_u8Ok, "GPIO: low written while PA2 is an input is not driven");
+                TM_voidCheckStart(Global_u8Ok, "GPIO: PA2 as input does not drive (PA4 pulled high)");
                 if (TM_u8CheckSend() != 0U)
                 {
                     TM_voidGoto(ST_04_OUTPUT);
@@ -506,11 +501,11 @@ static void TM_voidRunStep(void)
             break;
 
         case ST_04_OUTPUT:
-            /* SYS-02 check, part 2: the direction change alone must drive
-               the value written before. PA4 is read at once (a few cycles
-               after the DIR write, for information: the input path may not
-               show the new level yet) and again 2 ms later (the verdict). */
-            GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
+            /* SYS-02 check, part 2: GPIO_voidInitOutputPin(low) must drive
+               low from the start, although PA2's latch still holds high.
+               PA4 is read at once (for information) and 2 ms later (the
+               verdict). */
+            GPIO_voidInitOutputPin(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
             Global_u8Flag = GPIO_u8GetPinValue(TM_JMP_PORT, TM_JMP_IN_PIN);
             TM_voidGoto(ST_04_SETTLE);
             break;
@@ -524,7 +519,7 @@ static void TM_voidRunStep(void)
             break;
 
         case ST_04_REPORT:
-            TM_voidCheckStart(Global_u8Ok, "GPIO: value written before output is driven (SYS-02; PA4 at once ");
+            TM_voidCheckStart(Global_u8Ok, "GPIO: InitOutputPin drives its level (SYS-02; PA4 at once ");
             TM_voidLineText((Global_u8Flag == GPIO_LOW) ? "low" : "high");
             TM_voidLineText((Global_u8Ok != 0U) ? ", after 2 ms low)" : ", after 2 ms high)");
             if (TM_u8CheckSend() != 0U)
@@ -538,8 +533,7 @@ static void TM_voidRunStep(void)
             if (TM_u8Print("[TODO] remove the PA2 -> PA4 jumper -> expect [PASS] GPIO: PA4 open reads 1") != 0U)
             {
                 GPIO_voidSetPinPullUp(TM_JMP_PORT, TM_JMP_IN_PIN, GPIO_ENABLE);
-                GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
-                GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
+                GPIO_voidInitOutputPin(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
                 Global_u32T0 = Global_u32Now;
                 TM_voidGate(ST_05_WAIT);
             }

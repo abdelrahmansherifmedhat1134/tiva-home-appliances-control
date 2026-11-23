@@ -15,7 +15,7 @@ References:
 
 | Component | Module pin | MCU pin | Function used | Header position [UG] | Pin config |
 |---|---|---|---|---|---|
-| Lamp relay module | IN | **PA2** | GPIO output | **J2.10** (Table 2-4) | output, OFF level written before direction (SYS-02) |
+| Lamp relay module | IN | **PA2** | GPIO output | **J2.10** (Table 2-4) | output, started with `GPIO_voidInitOutputPin` at the OFF level (SYS-02) |
 | Plug relay module | IN | **PA3** | GPIO output | **J2.9** (Table 2-4) | same as PA2 |
 | Magnetic door switch | one wire (other wire to GND) | **PA4** | GPIO input | **J2.8** (Table 2-4) | input, internal pull-up |
 | LM35 | OUT | **PE3** | AIN0 (ADC0) | **J3.9** (Table 2-5) | analog: AFSEL = 1, DEN = 0, AMSEL = 1 |

@@ -9,9 +9,10 @@
  *          write port registers and must not be called from an interrupt
  *          handler). GPIO_voidSetPinValue / GPIO_u8GetPinValue use the
  *          masked DATA address and are safe from any context.
- *          Safe start (REQ SYS-02): GPIO_voidSetPinValue may be called
- *          while the pin is still an input; GPIO_voidSetPinDirection never
- *          writes DATA, so the pin starts driving the value written before.
+ *          Safe start (REQ SYS-02): use GPIO_voidInitOutputPin, which sets
+ *          the level while the pin does not drive yet. A value written with
+ *          GPIO_voidSetPinValue while the pin is an input is NOT kept by
+ *          the hardware (measured, T-MCAL-04).
  *          Invalid ports/pins and the reserved pins of GPIO_cfg.h are
  *          ignored.
  *****************************************************************************/
@@ -53,8 +54,14 @@
 void GPIO_voidInitPort(u8 Copy_u8Port);
 
 /* Plain digital GPIO: alternate function and analog mode off, direction
-   set, digital enable on. DATA is not changed. */
+   set, digital enable on. DATA is not changed: an output starts with the
+   level last written while it was an output (low after reset). */
 void GPIO_voidSetPinDirection(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Direction);
+
+/* Digital output whose first driven level is Copy_u8Level (GPIO_LOW /
+   GPIO_HIGH), with no glitch (REQ SYS-02): digital enable off, output,
+   level, digital enable on. */
+void GPIO_voidInitOutputPin(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Level);
 
 /* Write the output level (GPIO_LOW / GPIO_HIGH) of one pin. */
 void GPIO_voidSetPinValue(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Value);

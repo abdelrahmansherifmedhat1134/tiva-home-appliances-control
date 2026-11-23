@@ -76,7 +76,7 @@ MOSC failure after it has been running is not detected (errata SYSCTL#03; the TI
 | Module | Responsibility | API | Interrupt |
 |---|---|---|---|
 | `CLK` | System clock (Section 3); PIOSC ADC clock | `CLK_voidInit()`, `CLK_voidSetAdcClockPiosc()`, `CLK_u8GetSysClkSource()` → `CLK_SOURCE_MOSC / _PIOSC / _OTHER` | — |
-| `GPIO` | Port clock, direction + digital enable, pull-up, open-drain, alternate function (AFSEL + PCTL), analog mode, read/write one pin through the masked DATA address; refuses the reserved pins of `GPIO_cfg.h` (PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0) | `GPIO_voidInitPort(port)`, `GPIO_voidSetPinDirection(port, pin, GPIO_INPUT/OUTPUT)`, `GPIO_voidSetPinValue(port, pin, GPIO_LOW/HIGH)`, `GPIO_u8GetPinValue(port, pin)`, `GPIO_voidSetPinPullUp(port, pin, GPIO_ENABLE/DISABLE)`, `GPIO_voidSetPinOpenDrain(port, pin, en)`, `GPIO_voidSetPinAltFunc(port, pin, pmc)`, `GPIO_voidSetPinAnalog(port, pin)` | — |
+| `GPIO` | Port clock, direction + digital enable, pull-up, open-drain, alternate function (AFSEL + PCTL), analog mode, read/write one pin through the masked DATA address; refuses the reserved pins of `GPIO_cfg.h` (PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0) | `GPIO_voidInitPort(port)`, `GPIO_voidSetPinDirection(port, pin, GPIO_INPUT/OUTPUT)`, `GPIO_voidInitOutputPin(port, pin, level)` (glitch-free first level, SYS-02), `GPIO_voidSetPinValue(port, pin, GPIO_LOW/HIGH)`, `GPIO_u8GetPinValue(port, pin)`, `GPIO_voidSetPinPullUp(port, pin, GPIO_ENABLE/DISABLE)`, `GPIO_voidSetPinOpenDrain(port, pin, en)`, `GPIO_voidSetPinAltFunc(port, pin, pmc)`, `GPIO_voidSetPinAnalog(port, pin)` | — |
 | `UART` | UART0 (debug, 115200) and UART1 (HC-05, 9600), 8N1, FIFOs on; RX ring and TX ring per channel | `UART_voidInit(UART_CH0/CH1)`, `UART_u8ReceiveByte(ch, *byte)` → `UART_OK / UART_NO_DATA`, `UART_u8SendString(ch, str)` → `UART_OK / UART_BUSY` (whole string or nothing), `UART_u8GetTxFree(ch)` | `UART0_Handler`, `UART1_Handler`: RX FIFO → RX ring; TX ring → TX FIFO |
 | `ADC` | ADC0, sample sequencer 3, AIN0 = PE3, processor trigger, 16× hardware averaging | `ADC_voidInit()`, `ADC_voidStartConversion()` (ignored while one runs), `ADC_u8GetResult(*u16)` → `ADC_OK / ADC_BUSY / ADC_NO_RESULT` | — (polled, non-blocking) |
 | `SYSTICK` | 1 ms tick, reload `SYSCLK_HZ / 1000 - 1` (compile-time 24-bit check), system clock source | `SYSTICK_voidInit()`, `SYSTICK_u32GetTick()` | `SysTick_Handler`: increments the tick |
@@ -94,7 +94,7 @@ Baud divisor (compile time, [DS] §14.3.2): `BRD × 64 = (SYSCLK_HZ × 4 + baud 
 
 ADC: one conversion with 16× hardware averaging (ADCSAC) takes about 16 µs. The caller collects the previous result (if ready) and then starts the next conversion; `ADC_voidStartConversion` does nothing while a conversion is not yet collected, so a sequencer is never retriggered before it finished (errata ADC#01). Only SS3 is used (ADC#07). ADC0 is reset with `SRADC` after its clock is enabled and before it is configured (ADC#14); the ADCCC write comes after that reset. PE3 is in analog mode (AFSEL set, DEN clear, AMSEL set); ADC#13 has no effect with the LM35's low output impedance.
 
-GPIO and safe start: `GPIO_voidSetPinDirection` never writes DATA, so a level written with `GPIO_voidSetPinValue` while the pin is still an input is driven as soon as the pin becomes an output ([DS] §10.5 GPIODATA). Bench test T-MCAL-04 checks both halves on the real pins (not driven while input, driven at once after the direction change).
+GPIO and safe start (SYS-02): a level written to GPIODATA while the pin is an input is **not** kept (measured by T-MCAL-04; [DS] §10.5 GPIODATA only promises that written values reach pins configured as outputs). `GPIO_voidInitOutputPin(port, pin, level)` therefore clears DEN first (the pin is "undriven (tristate)", [DS] §10.5 GPIODEN), sets DIR = output, writes the level (accepted now), and only then sets DEN: the first level the pin drives is the requested one. T-MCAL-04 checks it on the real pins (PA2 latch left high, `GPIO_voidInitOutputPin(low)` drives low). `GPIO_voidSetPinDirection(OUTPUT)` keeps the level last written while the pin was an output (low after reset).
 
 ### 4.2 HAL
 
@@ -106,7 +106,7 @@ GPIO and safe start: `GPIO_voidSetPinDirection` never writes DATA, so a level wr
 | `LED` | PF1/PF2/PF3 | `LED_voidInit()`, `LED_voidSet(color)`, `LED_voidToggle(color)` |
 | `BT` | UART1, 9600 baud, newline | `BT_voidInit()`, `BT_u8ReadByte(*byte)`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) |
 
-Safe start (SYS-02): `RELAY_voidInit` writes the OFF level to the data register **before** setting the pin as output, so the pin goes from input (high impedance, relay de-energised) straight to OFF. [DS] §10.5, GPIODATA: written values reach the pin only when the pin is configured as output, so the value is in place when the direction changes. `RELAY_voidInit` is the first module init after the clock.
+Safe start (SYS-02): `RELAY_voidInit` sets each relay pin with `GPIO_voidInitOutputPin(port, pin, OFF level)`, so the pin goes from reset (DEN = 0, undriven; an active-low module stays released) straight to driving OFF, with no other level in between (Section 4.1, decision 25). `RELAY_voidInit` is the first module init after the clock.
 
 LM35 conversion: `temp_x10 = adc × 3300 / 4096` (3.3 V reference, 12 bits, 10 mV/°C → 1 mV = 0.1 °C). The product fits in `u32` (max 4095 × 3300 = 13 513 500). Integer division truncates toward zero (decision 9). Resolution 0.08 °C per count.
 
@@ -172,7 +172,7 @@ Shared data between interrupt and loop:
 RESET
   -> NVIC_voidDisableGlobal  (PRIMASK = 0 after reset: no interrupt before init is done)
   -> CLK_voidInit            (MOSC 16 MHz, Section 3)
-  -> RELAY_voidInit          (both relays OFF before pins become outputs, SYS-02)
+  -> RELAY_voidInit          (both relay pins start driving OFF: GPIO_voidInitOutputPin, SYS-02)
   -> LED, DOORSW, LM35 (ADC), BT (UART1) init
   -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO init
   -> SYSTICK_voidInit, SCHED_voidInit(0), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
@@ -303,7 +303,7 @@ Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vecto
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–24 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–25 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -331,3 +331,4 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–24 are decisions thi
 | 22 | MOSC failure | MOSC monitor on (CVAL), MOSCIM = 1: stay on the PIOSC and report it | A crystal that never starts leaves the board running on the PIOSC instead of a dead clock; `CLK_u8GetSysClkSource` reports it. Loss after start is not detected (errata SYSCTL#03). |
 | 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), CLAUDE.md §7.1; `GPIO_cfg.h`. |
 | 24 | PLL for the ADC | PLL powered up by `CLK_voidSetAdcClockPiosc` and left powered (bypassed) | Bench result (`diag_adc`, revision 7): with ADCCC = PIOSC the ADC converts only while the PLL is powered; powering it down as [DS] §13.3.2.6 describes leaves SS3 BUSY and ADC0 unresettable. Cost: the PLL's supply current; it never clocks the CPU. |
+| 25 | Safe-start output order | `GPIO_voidInitOutputPin`: DEN off, DIR output, DATA = level, DEN on | Bench result (T-MCAL-04): writing DATA while the pin is an input is ignored by the hardware, so "write the level, then set the direction" cannot work on this chip. With DEN off the pin does not drive, so the level is set before the first driven edge. |
