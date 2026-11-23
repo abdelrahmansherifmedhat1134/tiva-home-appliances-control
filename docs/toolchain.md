@@ -17,7 +17,8 @@ Status: Phase 0. Reference for building, flashing and debugging the firmware.
 - Workspace `firmware/home_ctrl.eww`, project `firmware/home_ctrl.ewp` (debugger settings in `home_ctrl.ewd`).
 - Device: **TexasInstruments TM4C123GH6PM**. Debugger driver: **TI Stellaris** (on-board ICDI). Flash loader: `FlashTC4_H6_o.board` (256 KB).
 - Startup and linker files: `firmware/startup/startup_ewarm.c` (vector table, `Reset_Handler` → IAR `__iar_program_start` → `main`), `firmware/startup/tm4c123gh6pm.icf` (flash 256 KB at `0x0000_0000`, SRAM 32 KB at `0x2000_0000`, 2 KB stack, no heap).
-- Include paths: `lib/Common`, `lib/MCAL`.
+- Include paths: `lib/Common`, `lib/Common/RINGBUF`, `lib/MCAL` (vendor header) and one folder per MCAL module: `lib/MCAL/CLK`, `GPIO`, `NVIC`, `SYSTICK`, `UART`, `ADC`. The same list is in `firmware/compile_flags.txt` for clangd.
+- Source exclusion: the MCAL and RINGBUF `.c` files are built in `app` and `test_mcal`, and excluded from `test_base` and `spike` (those two are register-level and define their own `SysTick_Handler`).
 - Compiler: language conformance **Standard** (IAR extensions off; only `startup_ewarm.c` enables them with `#pragma language=extended`), warnings are errors, diagnostic `Pe001` suppressed (the unedited vendor header `tm4c123gh6pm.h` has no newline at its end; in "Strict" conformance this is an error that cannot be suppressed). Linker: warnings are errors. No semihosting.
 - Build configurations (each compiles only its own `main` file; output in `firmware/build/<configuration>/`):
 
@@ -26,6 +27,7 @@ Status: Phase 0. Reference for building, flashing and debugging the firmware.
 | `app` | `src/APP/main.c` | The application. |
 | `test_base` | `test_mains/test_base.c` | Phase 0 board smoke test. |
 | `spike` | `test_mains/spike_blink.c` | Phase 0 toolchain spike (PF1 blink). |
+| `test_mcal` | `test_mains/test_mcal.c` | MCAL bench test T-MCAL-01 … 11 (`test_plan.md` §2); options cloned from `test_base`. |
 | `test_<layer>` | `test_mains/test_<layer>.c` | One per layer, added with the layer. |
 
 ## 3. Build
