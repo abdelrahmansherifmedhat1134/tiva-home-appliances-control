@@ -11,3 +11,4 @@
 -Ilib/Common/RINGBUF
 -Ilib/MCAL/NVIC
 -Ilib/MCAL/CLK
+-Ilib/MCAL/GPIO

@@ -333,6 +333,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
@@ -1379,6 +1380,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
@@ -2425,6 +2427,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
@@ -3471,6 +3474,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
@@ -4271,6 +4275,19 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\lib\MCAL\CLK\CLK.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                </excluded>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\GPIO\GPIO.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\GPIO\GPIO_cfg.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\GPIO\GPIO.c</name>
                 <excluded>
                     <configuration>test_base</configuration>
                     <configuration>spike</configuration>
