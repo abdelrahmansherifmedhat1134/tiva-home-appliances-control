@@ -128,42 +128,43 @@
 #define ST_04_HIGH              14U
 #define ST_04_INPUT             15U
 #define ST_04_OUTPUT            16U
-#define ST_04_REPORT            17U
-#define ST_05_TODO              18U
-#define ST_05_WAIT              19U
-#define ST_05_OPEN              20U
-#define ST_05_GND_TODO          21U
-#define ST_05_GND_WAIT          22U
-#define ST_05_GND               23U
-#define ST_06_TODO              24U
-#define ST_06_RUN               25U
-#define ST_06_CHECK             26U
-#define ST_07_TODO              27U
-#define ST_07_PROBE             28U
-#define ST_07_QUIET             29U
-#define ST_07_RUN               30U
-#define ST_07_CHECK1            31U
-#define ST_07_CHECK2            32U
-#define ST_08_TODO              33U
-#define ST_08_LOW               34U
-#define ST_08_LOW_CHECK         35U
-#define ST_08_HIGH_TODO         36U
-#define ST_08_HIGH              37U
-#define ST_08_HIGH_CHECK        38U
-#define ST_09_HEAD              39U
-#define ST_09_RUN               40U
-#define ST_09_CHECK             41U
-#define ST_10_HEAD              42U
-#define ST_10_CAL               43U
-#define ST_10_HOLD              44U
-#define ST_10_ON                45U
-#define ST_10_CHECK1            46U
-#define ST_10_CHECK2            47U
-#define ST_11                   48U
-#define ST_SUMMARY              49U
-#define ST_GATE_PROMPT          50U
-#define ST_GATE_WAIT            51U
-#define ST_DONE                 52U
+#define ST_04_SETTLE            17U
+#define ST_04_REPORT            18U
+#define ST_05_TODO              19U
+#define ST_05_WAIT              20U
+#define ST_05_OPEN              21U
+#define ST_05_GND_TODO          22U
+#define ST_05_GND_WAIT          23U
+#define ST_05_GND               24U
+#define ST_06_TODO              25U
+#define ST_06_RUN               26U
+#define ST_06_CHECK             27U
+#define ST_07_TODO              28U
+#define ST_07_PROBE             29U
+#define ST_07_QUIET             30U
+#define ST_07_RUN               31U
+#define ST_07_CHECK1            32U
+#define ST_07_CHECK2            33U
+#define ST_08_TODO              34U
+#define ST_08_LOW               35U
+#define ST_08_LOW_CHECK         36U
+#define ST_08_HIGH_TODO         37U
+#define ST_08_HIGH              38U
+#define ST_08_HIGH_CHECK        39U
+#define ST_09_HEAD              40U
+#define ST_09_RUN               41U
+#define ST_09_CHECK             42U
+#define ST_10_HEAD              43U
+#define ST_10_CAL               44U
+#define ST_10_HOLD              45U
+#define ST_10_ON                46U
+#define ST_10_CHECK1            47U
+#define ST_10_CHECK2            48U
+#define ST_11                   49U
+#define ST_SUMMARY              50U
+#define ST_GATE_PROMPT          51U
+#define ST_GATE_WAIT            52U
+#define ST_DONE                 53U
 
 /*---------------------------------------------------------------------------
  * Test state (main loop only; no interrupt touches these)
@@ -506,14 +507,26 @@ static void TM_voidRunStep(void)
 
         case ST_04_OUTPUT:
             /* SYS-02 check, part 2: the direction change alone must drive
-               the value written before. Read at once. */
+               the value written before. PA4 is read at once (a few cycles
+               after the DIR write, for information: the input path may not
+               show the new level yet) and again 2 ms later (the verdict). */
             GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
-            Global_u8Ok = (u8)(GPIO_u8GetPinValue(TM_JMP_PORT, TM_JMP_IN_PIN) == GPIO_LOW);
-            TM_voidGoto(ST_04_REPORT);
+            Global_u8Flag = GPIO_u8GetPinValue(TM_JMP_PORT, TM_JMP_IN_PIN);
+            TM_voidGoto(ST_04_SETTLE);
+            break;
+
+        case ST_04_SETTLE:
+            if (TM_u32Elapsed() >= 2UL)
+            {
+                Global_u8Ok = (u8)(GPIO_u8GetPinValue(TM_JMP_PORT, TM_JMP_IN_PIN) == GPIO_LOW);
+                TM_voidGoto(ST_04_REPORT);
+            }
             break;
 
         case ST_04_REPORT:
-            TM_voidCheckStart(Global_u8Ok, "GPIO: low written before the direction change is driven at once (SYS-02)");
+            TM_voidCheckStart(Global_u8Ok, "GPIO: value written before output is driven (SYS-02; PA4 at once ");
+            TM_voidLineText((Global_u8Flag == GPIO_LOW) ? "low" : "high");
+            TM_voidLineText((Global_u8Ok != 0U) ? ", after 2 ms low)" : ", after 2 ms high)");
             if (TM_u8CheckSend() != 0U)
             {
                 TM_voidGoto(ST_05_TODO);
@@ -522,7 +535,7 @@ static void TM_voidRunStep(void)
 
         /*----------------------------------------------- T-MCAL-05 pull-up */
         case ST_05_TODO:
-            if (TM_u8Print("[TODO] remove the PA2 -> PA4 jumper -> expect [PASS] GPIO: pull-up, PA4 open reads 1") != 0U)
+            if (TM_u8Print("[TODO] remove the PA2 -> PA4 jumper -> expect [PASS] GPIO: PA4 open reads 1") != 0U)
             {
                 GPIO_voidSetPinPullUp(TM_JMP_PORT, TM_JMP_IN_PIN, GPIO_ENABLE);
                 GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
@@ -829,7 +842,7 @@ static void TM_voidRunStep(void)
             break;
 
         case ST_08_HIGH_TODO:
-            if (TM_u8Print("[TODO] move PE3 jumper from GND to 3.3V (not VBUS), keep it -> expect [PASS] ADC: 3.3 V") != 0U)
+            if (TM_u8Print("[TODO] move PE3 jumper from GND to 3.3V (not VBUS) -> expect [PASS] ADC: 3.3 V") != 0U)
             {
                 Global_u32T0    = Global_u32Now;
                 Global_u32Count = 0UL;
@@ -995,7 +1008,7 @@ static void TM_voidRunStep(void)
 
         /*----------------------------------------- T-MCAL-11 and summary */
         case ST_11:
-            if (TM_u8Print("T-MCAL-11: build test_mcal and app with iarbuild -> 0 errors, 0 warnings (PC step)") != 0U)
+            if (TM_u8Print("T-MCAL-11: build test_mcal and app -> 0 errors, 0 warnings (PC step)") != 0U)
             {
                 TM_voidGoto(ST_SUMMARY);
             }
