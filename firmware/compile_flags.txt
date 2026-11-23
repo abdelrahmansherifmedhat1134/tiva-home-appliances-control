@@ -8,3 +8,4 @@
 -Ilib/MCAL
 -Wall
 -Wextra
+-Ilib/Common/RINGBUF
