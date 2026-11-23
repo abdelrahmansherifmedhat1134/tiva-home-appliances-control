@@ -12,13 +12,13 @@
  *
  * Parts  : LaunchPad + USB cable in the DEBUG port (POWER SELECT = DEBUG),
  *          three female-female jumper wires. No relay, HC-05, LM35 or mains.
- * Wiring : (header positions from docs/pin_map.md, [UG] SPMU296 2.1.5)
- *          T-MCAL-04:  jumper PA2 (J2.10) -> PA4 (J2.8); removed in T-MCAL-05.
- *          T-MCAL-05:  touch PA4 (J2.8) to GND (J2.1) with a wire.
- *          T-MCAL-07:  jumper PB1 (J1.4) -> PB0 (J1.3), U1Tx -> U1Rx; leave it
+ * Wiring : (pin names as printed on the board)
+ *          T-MCAL-04:  jumper PA2 -> PA4; removed in T-MCAL-05.
+ *          T-MCAL-05:  touch PA4 to GND with a wire.
+ *          T-MCAL-07:  jumper PB1 -> PB0, U1Tx -> U1Rx; leave it
  *                      in until the end (T-MCAL-10 needs it).
- *          T-MCAL-08:  jumper PE3 (J3.9) -> GND (J2.1 or J3.2), then move it
- *                      to 3.3 V (J1.1); leave it on 3.3 V for T-MCAL-09.
+ *          T-MCAL-08:  jumper PE3 -> GND, then move it
+ *                      to the 3.3V pin (never VBUS); leave it there for T-MCAL-09.
  *          The program says when to place or move each wire ([TODO] lines).
  * Terminal: LaunchPad virtual COM port (COM9 here), 115200 8N1.
  *
@@ -70,8 +70,8 @@
 #define TM_LED_GREEN            GPIO_PIN3
 
 #define TM_JMP_PORT             GPIO_PORTA
-#define TM_JMP_OUT_PIN          GPIO_PIN2       /* PA2, J2.10 (lamp relay pin) */
-#define TM_JMP_IN_PIN           GPIO_PIN4       /* PA4, J2.8  (door pin)       */
+#define TM_JMP_OUT_PIN          GPIO_PIN2       /* PA2 (lamp relay pin)         */
+#define TM_JMP_IN_PIN           GPIO_PIN4       /* PA4 (door pin)               */
 
 #define TM_TIMEOUT_MS           60000UL         /* manual step, after Enter    */
 #define TM_STABLE_MS            50UL            /* jumper contact settled      */
@@ -432,7 +432,7 @@ static void TM_voidRunStep(void)
 
         /*-------------------------------------------- T-MCAL-04 PA2 -> PA4 */
         case ST_04_TODO:
-            if (TM_u8Print("[TODO] jumper PA2 (J2.10) -> PA4 (J2.8) -> expect [PASS] GPIO: PA2 -> PA4 low/high") != 0U)
+            if (TM_u8Print("[TODO] jumper PA2 -> PA4 -> expect [PASS] GPIO: PA2 -> PA4 low/high") != 0U)
             {
                 /* PA2 low (written while still an input), then output.
                    PA4 has its pull-up: it reads 0 only through the jumper. */
@@ -566,7 +566,7 @@ static void TM_voidRunStep(void)
             break;
 
         case ST_05_GND_TODO:
-            if (TM_u8Print("[TODO] touch PA4 (J2.8) to GND (J2.1) -> expect [PASS] GPIO: pull-up, PA4 to GND reads 0") != 0U)
+            if (TM_u8Print("[TODO] touch PA4 to GND -> expect [PASS] GPIO: pull-up, PA4 to GND reads 0") != 0U)
             {
                 Global_u32T0 = Global_u32Now;
                 TM_voidGate(ST_05_GND_WAIT);
@@ -655,7 +655,7 @@ static void TM_voidRunStep(void)
 
         /*------------------------------------------ T-MCAL-07 UART1 loop */
         case ST_07_TODO:
-            if (TM_u8Print("[TODO] jumper PB1 (J1.4) -> PB0 (J1.3), keep it to the end -> expect [PASS] UART1: loopback") != 0U)
+            if (TM_u8Print("[TODO] jumper PB1 -> PB0, keep it to the end -> expect [PASS] UART1: loopback") != 0U)
             {
                 TM_voidDrainUart1();
                 Global_u32T0 = Global_u32Now;
@@ -767,7 +767,7 @@ static void TM_voidRunStep(void)
 
         /*------------------------------------------------ T-MCAL-08 ADC */
         case ST_08_TODO:
-            if (TM_u8Print("[TODO] jumper PE3 (J3.9) -> GND (J2.1) -> expect [PASS] ADC: 0 V") != 0U)
+            if (TM_u8Print("[TODO] jumper PE3 -> GND -> expect [PASS] ADC: 0 V") != 0U)
             {
                 Global_u32T0    = Global_u32Now;
                 Global_u32Count = 0UL;          /* stable readings */
@@ -829,7 +829,7 @@ static void TM_voidRunStep(void)
             break;
 
         case ST_08_HIGH_TODO:
-            if (TM_u8Print("[TODO] move the PE3 jumper to 3.3 V (J1.1), keep it for T-MCAL-09 -> expect [PASS] ADC: 3.3 V") != 0U)
+            if (TM_u8Print("[TODO] move PE3 jumper from GND to 3.3V (not VBUS), keep it -> expect [PASS] ADC: 3.3 V") != 0U)
             {
                 Global_u32T0    = Global_u32Now;
                 Global_u32Count = 0UL;
