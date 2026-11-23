@@ -12,3 +12,4 @@
 -Ilib/MCAL/NVIC
 -Ilib/MCAL/CLK
 -Ilib/MCAL/GPIO
+-Ilib/MCAL/SYSTICK
