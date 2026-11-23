@@ -10,3 +10,4 @@
 -Wextra
 -Ilib/Common/RINGBUF
 -Ilib/MCAL/NVIC
+-Ilib/MCAL/CLK
