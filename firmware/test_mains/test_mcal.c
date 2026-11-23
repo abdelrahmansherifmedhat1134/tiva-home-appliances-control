@@ -24,7 +24,10 @@
  *
  * Expect : One line per check, "[PASS] <module>: <what>" or
  *          "[FAIL] <module>: <what>"; "[TODO] <instruction> -> expect
- *          <result>" before each manual step (20 s timeout = [FAIL]);
+ *          <result>" before each manual step. The test then waits, with
+ *          no time limit, until Enter is pressed in the terminal; from then
+ *          the step has 60 s (timeout = [FAIL]). Wire first and press Enter,
+ *          or press Enter first and then wire: both work;
  *          last line "SUMMARY: <p> passed, <f> failed".
  *          LED: blue blinking while running (the T-MCAL-03 colour steps
  *          override it), solid green when every check passed, fast-blinking
@@ -70,7 +73,7 @@
 #define TM_JMP_OUT_PIN          GPIO_PIN2       /* PA2, J2.10 (lamp relay pin) */
 #define TM_JMP_IN_PIN           GPIO_PIN4       /* PA4, J2.8  (door pin)       */
 
-#define TM_TIMEOUT_MS           20000UL         /* manual step timeout         */
+#define TM_TIMEOUT_MS           60000UL         /* manual step, after Enter    */
 #define TM_STABLE_MS            50UL            /* jumper contact settled      */
 #define TM_BLINK_RUN_MS         250UL           /* blue blink while running    */
 #define TM_BLINK_FAIL_MS        100UL           /* red fast blink on failure   */
@@ -158,7 +161,9 @@
 #define ST_10_CHECK2            47U
 #define ST_11                   48U
 #define ST_SUMMARY              49U
-#define ST_DONE                 50U
+#define ST_GATE_PROMPT          50U
+#define ST_GATE_WAIT            51U
+#define ST_DONE                 52U
 
 /*---------------------------------------------------------------------------
  * Test state (main loop only; no interrupt touches these)
@@ -185,6 +190,7 @@ static u8  Global_u8Flag       = 0U;
 static u8  Global_u8Ok         = 0U;
 static u8  Global_u8LedOwned   = 0U;      /* 1 = T-MCAL-03 drives the LED */
 static u8  Global_u8Uart1Ok    = 0U;      /* loopback jumper present      */
+static u8  Global_u8GateNext   = ST_DONE; /* state after the Enter gate   */
 static u32 Global_u32LoopsPerMs = 0UL;
 
 static char Global_acPattern[TM_LOOP_BYTES + 1U];
@@ -195,6 +201,7 @@ static u8   Global_u8EchoLen   = 0U;
  * Local functions
  *-------------------------------------------------------------------------*/
 static void TM_voidGoto(u8 Copy_u8State);
+static void TM_voidGate(u8 Copy_u8Next);
 static u32  TM_u32Elapsed(void);
 static void TM_voidLineClear(void);
 static void TM_voidLineChar(char Copy_cChar);
@@ -432,7 +439,7 @@ static void TM_voidRunStep(void)
                 GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
                 GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
                 Global_u32T0 = Global_u32Now;
-                TM_voidGoto(ST_04_WAIT);
+                TM_voidGate(ST_04_WAIT);
             }
             break;
 
@@ -447,7 +454,7 @@ static void TM_voidRunStep(void)
             }
             else if ((Global_u32Now - Global_u32T0) >= TM_TIMEOUT_MS)
             {
-                TM_voidCheckStart(0U, "GPIO: jumper PA2 -> PA4 not detected in 20 s");
+                TM_voidCheckStart(0U, "GPIO: jumper PA2 -> PA4 not detected in 60 s");
                 if (TM_u8CheckSend() != 0U)
                 {
                     TM_voidGoto(ST_05_TODO);
@@ -521,7 +528,7 @@ static void TM_voidRunStep(void)
                 GPIO_voidSetPinValue(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_LOW);
                 GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_OUTPUT);
                 Global_u32T0 = Global_u32Now;
-                TM_voidGoto(ST_05_WAIT);
+                TM_voidGate(ST_05_WAIT);
             }
             break;
 
@@ -536,7 +543,7 @@ static void TM_voidRunStep(void)
             }
             else if ((Global_u32Now - Global_u32T0) >= TM_TIMEOUT_MS)
             {
-                TM_voidCheckStart(0U, "GPIO: pull-up, PA4 still low after 20 s (jumper not removed?)");
+                TM_voidCheckStart(0U, "GPIO: pull-up, PA4 still low after 60 s (jumper not removed?)");
                 if (TM_u8CheckSend() != 0U)
                 {
                     GPIO_voidSetPinDirection(TM_JMP_PORT, TM_JMP_OUT_PIN, GPIO_INPUT);
@@ -562,7 +569,7 @@ static void TM_voidRunStep(void)
             if (TM_u8Print("[TODO] touch PA4 (J2.8) to GND (J2.1) -> expect [PASS] GPIO: pull-up, PA4 to GND reads 0") != 0U)
             {
                 Global_u32T0 = Global_u32Now;
-                TM_voidGoto(ST_05_GND_WAIT);
+                TM_voidGate(ST_05_GND_WAIT);
             }
             break;
 
@@ -577,7 +584,7 @@ static void TM_voidRunStep(void)
             }
             else if ((Global_u32Now - Global_u32T0) >= TM_TIMEOUT_MS)
             {
-                TM_voidCheckStart(0U, "GPIO: pull-up, PA4 never read 0 in 20 s");
+                TM_voidCheckStart(0U, "GPIO: pull-up, PA4 never read 0 in 60 s");
                 if (TM_u8CheckSend() != 0U)
                 {
                     TM_voidGoto(ST_06_TODO);
@@ -602,7 +609,7 @@ static void TM_voidRunStep(void)
             {
                 Global_u8EchoLen = 0U;
                 Global_u8Ok      = 0U;
-                TM_voidGoto(ST_06_RUN);
+                TM_voidGate(ST_06_RUN);
             }
             break;
 
@@ -639,7 +646,7 @@ static void TM_voidRunStep(void)
         case ST_06_CHECK:
             TM_voidCheckStart(Global_u8Ok, (Global_u8Ok != 0U)
                               ? "UART0: echo (ok received)"
-                              : "UART0: echo, no ok line in 20 s");
+                              : "UART0: echo, no ok line in 60 s");
             if (TM_u8CheckSend() != 0U)
             {
                 TM_voidGoto(ST_07_TODO);
@@ -653,7 +660,7 @@ static void TM_voidRunStep(void)
                 TM_voidDrainUart1();
                 Global_u32T0 = Global_u32Now;
                 Global_u32T1 = Global_u32Now - TM_PROBE_PERIOD_MS;
-                TM_voidGoto(ST_07_PROBE);
+                TM_voidGate(ST_07_PROBE);
             }
             break;
 
@@ -669,7 +676,7 @@ static void TM_voidRunStep(void)
             }
             else if ((Global_u32Now - Global_u32T0) >= TM_TIMEOUT_MS)
             {
-                TM_voidCheckStart(0U, "UART1: loopback jumper not detected in 20 s");
+                TM_voidCheckStart(0U, "UART1: loopback jumper not detected in 60 s");
                 if (TM_u8CheckSend() != 0U)
                 {
                     TM_voidGoto(ST_08_TODO);
@@ -766,7 +773,7 @@ static void TM_voidRunStep(void)
                 Global_u32Count = 0UL;          /* stable readings */
                 Global_u8Flag   = 0U;           /* any result yet  */
                 ADC_voidStartConversion();
-                TM_voidGoto(ST_08_LOW);
+                TM_voidGate(ST_08_LOW);
             }
             break;
 
@@ -805,7 +812,7 @@ static void TM_voidRunStep(void)
         case ST_08_HIGH_CHECK:
             if (Global_u8Flag == 0U)
             {
-                TM_voidCheckStart(0U, "ADC: no conversion result in 20 s (ADC not sampling, errata ADC#08?)");
+                TM_voidCheckStart(0U, "ADC: no conversion result in 60 s (ADC not sampling, errata ADC#08?)");
             }
             else
             {
@@ -828,7 +835,7 @@ static void TM_voidRunStep(void)
                 Global_u32Count = 0UL;
                 Global_u8Flag   = 0U;
                 ADC_voidStartConversion();
-                TM_voidGoto(ST_08_HIGH);
+                TM_voidGate(ST_08_HIGH);
             }
             break;
 
@@ -1007,6 +1014,31 @@ static void TM_voidRunStep(void)
             }
             break;
 
+        /*------------------------------------------ manual-step gate */
+        case ST_GATE_PROMPT:
+            if (TM_u8Print("       ... press Enter here when ready (then 60 s for this step)") != 0U)
+            {
+                /* Forget keys typed before the prompt. */
+                while (UART_u8ReceiveByte(UART_CH0, &Local_u8Byte) == UART_OK)
+                {
+                }
+                TM_voidGoto(ST_GATE_WAIT);
+            }
+            break;
+
+        case ST_GATE_WAIT:
+            /* No time limit: wait for Enter (CR or LF). */
+            while ((Global_u8State == ST_GATE_WAIT) && (UART_u8ReceiveByte(UART_CH0, &Local_u8Byte) == UART_OK))
+            {
+                if ((Local_u8Byte == (u8)'\r') || (Local_u8Byte == (u8)'\n'))
+                {
+                    /* The step's timeout starts now. */
+                    Global_u32T0 = Global_u32Now;
+                    TM_voidGoto(Global_u8GateNext);
+                }
+            }
+            break;
+
         case ST_DONE:
             break;
 
@@ -1023,6 +1055,13 @@ static void TM_voidGoto(u8 Copy_u8State)
 {
     Global_u8State    = Copy_u8State;
     Global_u32StateMs = Global_u32Now;
+}
+
+/* Print "press Enter", wait for it, then go to Copy_u8Next. */
+static void TM_voidGate(u8 Copy_u8Next)
+{
+    Global_u8GateNext = Copy_u8Next;
+    TM_voidGoto(ST_GATE_PROMPT);
 }
 
 static u32 TM_u32Elapsed(void)
