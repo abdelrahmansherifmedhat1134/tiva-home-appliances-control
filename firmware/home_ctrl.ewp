@@ -333,6 +333,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
                 </option>
                 <option>
@@ -1377,6 +1378,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
                 </option>
                 <option>
@@ -2421,6 +2423,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
                 </option>
                 <option>
@@ -3465,6 +3468,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
                 </option>
                 <option>
@@ -4244,6 +4248,16 @@
             <name>MCAL</name>
             <file>
                 <name>$PROJ_DIR$\lib\MCAL\tm4c123gh6pm.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\NVIC\NVIC.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\NVIC\NVIC.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                </excluded>
             </file>
         </group>
     </group>

@@ -9,3 +9,4 @@
 -Wall
 -Wextra
 -Ilib/Common/RINGBUF
+-Ilib/MCAL/NVIC
