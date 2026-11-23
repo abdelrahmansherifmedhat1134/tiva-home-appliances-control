@@ -52,16 +52,16 @@ The board connects a phone (over an HC-05 Bluetooth module) to two relays, a doo
 | Item | Choice | Reason |
 |---|---|---|
 | System clock | **MOSC, 16 MHz crystal Y2**, PLL bypassed | [UG] §2.2.3 "Clocking": the LaunchPad uses a 16.0 MHz crystal (Y2) for the main oscillator. [DS] Table 24-21: with the PLL bypassed and the ADC running, the system clock must be 16 MHz within 15.9952–16.0048 MHz (±0.03 %); the PIOSC is only ±1 % calibrated / ±3 % over temperature ([DS] §5.2.5.3) and errata ELEC#05 allows more. The crystal meets the limit; the PIOSC does not. |
-| ADC clock | **PIOSC** (ADCCC.CS = PIOSC) | Errata ADC#08 workaround: the ADC does not sample when the same oscillator (PIOSC or MOSC) is both system clock and ADC clock. [DS] §13.3.2.6 "Module Clocking": to clock the ADC from the PIOSC, power up the PLL, select the PIOSC in ADCCC, then power the PLL down. |
+| ADC clock | **PIOSC** (ADCCC.CS = PIOSC) | Errata ADC#08 workaround: the ADC does not sample when the same oscillator (PIOSC or MOSC) is both system clock and ADC clock. [DS] §13.3.2.6 "Module Clocking": to clock the ADC from the PIOSC, power up the PLL, select the PIOSC in ADCCC, then power the PLL down. The PLL stays powered (bypassed) because the ADC does not convert without it (decision 24). |
 | Reset clock | PIOSC (reset default) | Used only until `CLK_voidInit` switches to the MOSC. |
 
 `CLK_voidInit` sequence ([DS] §5.2.5, RCC/RIS/MOSCCTL registers; details in the header of `lib/MCAL/CLK/CLK.c`):
-1. RCC: XTAL = 0x15 (16.0 MHz), MOSCDIS = 0 (MOSC on), OSCSRC still PIOSC, BYPASS = 1, PWRDN = 1 (PLL off), USESYSDIV = 0.
+1. RCC: XTAL = 0x15 (16.0 MHz), MOSCDIS = 0 (MOSC on), OSCSRC still PIOSC, BYPASS = 1, PWRDN = 1 (PLL off until the ADC is initialised), USESYSDIV = 0.
 2. Wait (init only, bounded by `CLK_MOSC_WAIT_LOOPS`) for RIS.MOSCPUPRIS, the MOSC start-up timer.
 3. MOSCCTL: CVAL = 1 (MOSC monitor on), MOSCIM = 1 (a failure falls back to the PIOSC and sets RIS.MOFRIS, no reset). Enabled only now, because the monitor would flag a MOSC that is still off, and MOFRIS cannot be cleared by software.
 4. If MOSCPUPRIS is set and MOFRIS is clear: OSCSRC = MOSC. Otherwise the board stays on the 16 MHz PIOSC and `CLK_u8GetSysClkSource()` returns `CLK_SOURCE_PIOSC` (bench test T-MCAL-01 fails; the ADC then does not sample, errata ADC#08, but nothing blocks).
 
-`CLK_voidSetAdcClockPiosc` (called by `ADC_voidInit` after the ADC0 clock is on and ADC0 has been reset): PWRDN = 0 (PLL up, system clock unchanged because BYPASS = 1), wait for PLLSTAT.LOCK (bounded), ADCCC.CS = PIOSC, PWRDN = 1. With the MOSC as system clock and the PIOSC as ADC clock, the system clock (16 MHz) is not lower than the ADC clock, as [DS] §13.3.2.6 requires.
+`CLK_voidSetAdcClockPiosc` (called by `ADC_voidInit` after the ADC0 clock is on and ADC0 has been reset): PWRDN = 0 (PLL up, system clock unchanged because BYPASS = 1), wait for PLLSTAT.LOCK (bounded), ADCCC.CS = PIOSC. The PLL then **stays powered** (decision 24): [DS] §13.3.2.6 says to disable it again, but on this board the ADC sequencer then stays BUSY forever and ADC0 cannot even be reset; with the PLL powered it converts normally (measured with `test_mains/diag_adc.c`, matching [DS] §13.4.1 "the PLL must be enabled"). The PLL never clocks the CPU. With the MOSC as system clock and the PIOSC as ADC clock, the system clock (16 MHz) is not lower than the ADC clock, as [DS] §13.3.2.6 requires.
 
 MOSC failure after it has been running is not detected (errata SYSCTL#03; the TI workaround, watchdog 1 on the PIOSC, is outside the scope of the brief).
 
@@ -303,7 +303,7 @@ Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vecto
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–23 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–24 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -313,7 +313,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–23 are decisions thi
 | 4 | Line terminator sent | `\n`; `\n` and `\r\n` accepted | |
 | 5 | Door polarity | Magnet near = contact closed = PA4 low = CLOSED | `DOORSW_CLOSED_LEVEL` in `DOORSW_cfg.h`; verified at Stage 2. |
 | 6 | Relay polarity | Active-low until tested | `RELAY_ACTIVE_LEVEL` in `RELAY_cfg.h`; verified at Stage 3 (`hardware_safety.md`). |
-| 7 | System clock | **16 MHz MOSC crystal (Y2) as system clock, PIOSC as ADC clock**, PLL off | Section 3. Needed for the ADC (errata ADC#08, [DS] Table 24-21) and gives crystal-accurate baud and tick (ELEC#05). `SYSCLK_HZ` stays 16 MHz, so `test_base` and all divisors are unchanged. |
+| 7 | System clock | **16 MHz MOSC crystal (Y2) as system clock, PIOSC as ADC clock**, PLL bypassed (powered only for the ADC, decision 24) | Section 3. Needed for the ADC (errata ADC#08, [DS] Table 24-21) and gives crystal-accurate baud and tick (ELEC#05). `SYSCLK_HZ` stays 16 MHz, so `test_base` and all divisors are unchanged. |
 | 8 | Limit range | Any integer that fits `s16` (−32768 … 32767); non-numeric text rejected | |
 | 9 | TEMP rounding | Truncate toward zero, one decimal | |
 | 10 | Toolchain | IAR EWARM 9.10 only | Decided in Phase 0. |
@@ -330,3 +330,4 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–23 are decisions thi
 | 21 | UART transmit start | Set the UART IRQ pending in the NVIC after queuing; TXIM always enabled | The TX interrupt is level-transition based ([DS] §14.3.9); avoids a read-modify-write of `UARTIM` and keeps the handler the only TX-ring consumer (Section 4.1). |
 | 22 | MOSC failure | MOSC monitor on (CVAL), MOSCIM = 1: stay on the PIOSC and report it | A crystal that never starts leaves the board running on the PIOSC instead of a dead clock; `CLK_u8GetSysClkSource` reports it. Loss after start is not detected (errata SYSCTL#03). |
 | 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), CLAUDE.md §7.1; `GPIO_cfg.h`. |
+| 24 | PLL for the ADC | PLL powered up by `CLK_voidSetAdcClockPiosc` and left powered (bypassed) | Bench result (`diag_adc`, revision 7): with ADCCC = PIOSC the ADC converts only while the PLL is powered; powering it down as [DS] §13.3.2.6 describes leaves SS3 BUSY and ADC0 unresettable. Cost: the PLL's supply current; it never clocks the CPU. |

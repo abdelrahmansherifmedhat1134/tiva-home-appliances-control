@@ -4,9 +4,9 @@
  * Author : Abdelrahman Sherif Medhat
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
- * Brief  : System clock = 16 MHz MOSC crystal, PLL bypassed and powered
- *          down; ADC clock = PIOSC (docs/architecture.md section 3,
- *          decision 7). REQ SYS-04: the frequency is SYSCLK_HZ.
+ * Brief  : System clock = 16 MHz MOSC crystal, PLL bypassed; ADC clock =
+ *          PIOSC, with the PLL kept powered (docs/architecture.md section 3,
+ *          decisions 7 and 24). REQ SYS-04: the frequency is SYSCLK_HZ.
  *
  * Datasheet [DS] TI SPMS376E, sections used:
  *   - 5.2.5.1 "Fundamental Clock Sources", Table 5-3: MOSC as SysClk with
@@ -37,9 +37,14 @@
  *     first power up the PLL and then enable the PIOSC in the CS bit field
  *     in the ADCCC register, then disable the PLL." The system clock
  *     (16 MHz) must be at least the ADC clock (16 MHz).
- *   - 13.4.1 says the PLL "must be enabled" for the ADC; 13.3.2.6 and
- *     errata ADC#08 give the PIOSC ADC clock with the PLL off as the
- *     supported alternative, which this driver uses.
+ *   - 13.4.1 "Module Initialization": "In order for the ADC module to be
+ *     used, the PLL must be enabled".
+ *   Measured on this board (silicon revision 7, test_mains/diag_adc.c):
+ *   with ADCCC = PIOSC the conversion finishes only while the PLL is
+ *   powered; after the "then disable the PLL" step of 13.3.2.6 the
+ *   sequencer stays BUSY forever and ADC0 cannot even be reset (PRADC never
+ *   returns). This driver therefore follows 13.4.1: the PLL is powered up
+ *   and stays powered (locked, but bypassed: it never clocks the CPU).
  *
  * What happens if the crystal does not start: MOSCPUPRIS still sets (it
  *   is a timer). CVAL is then enabled; the monitor sees no valid MOSC,
@@ -52,7 +57,8 @@
  *
  * Errata [ER] TI SPMZ849F, silicon revision 7, checked:
  *   - ADC#08: ADC does not sample if the MOSC or the PIOSC is both system
- *     and ADC clock. Workaround 2 used: MOSC system clock, PIOSC ADC clock.
+ *     and ADC clock. Workaround 2 used: MOSC system clock, PIOSC ADC clock,
+ *     plus the PLL left powered (see above).
  *   - ELEC#05: PIOSC may vary more than +/-3 %. Workaround 1 used: the MOSC
  *     is the system clock (UART baud and SysTick are crystal-accurate).
  *   - SYSCTL#03: the MOSC verification circuit does not detect a loss of
@@ -112,8 +118,8 @@ void CLK_voidSetAdcClockPiosc(void)
 {
     u32 Local_u32Loops = 0UL;
 
-    /* [DS] 13.3.2.6 step 1: power up the PLL. BYPASS stays 1, so the
-       system clock is still the MOSC. */
+    /* [DS] 13.3.2.6 step 1 / 13.4.1: power up the PLL. BYPASS stays 1, so
+       the system clock is still the MOSC. */
     SYSCTL_RCC_R &= ~SYSCTL_RCC_PWRDN;
 
     /* [DS] 5.2.5.8: wait (init only, bounded) for the PLL to lock. */
@@ -125,8 +131,9 @@ void CLK_voidSetAdcClockPiosc(void)
     /* [DS] 13.3.2.6 step 2, Register 58 ADCCC: ADC clock = PIOSC. */
     ADC0_CC_R = ADC_CC_CS_PIOSC;
 
-    /* [DS] 13.3.2.6 step 3: power the PLL down again. */
-    SYSCTL_RCC_R |= SYSCTL_RCC_PWRDN;
+    /* [DS] 13.3.2.6 step 3 ("then disable the PLL") is NOT done: on this
+       silicon the ADC stops converting when the PLL is powered down
+       (measured with diag_adc, see the file header; [DS] 13.4.1). */
 }
 
 u8 CLK_u8GetSysClkSource(void)

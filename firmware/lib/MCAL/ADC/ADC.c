@@ -30,7 +30,8 @@
  *     wrong -> ADC0 is reset with SRADC after RCGCADC and before it is
  *     configured.
  *   - ADC#08: no sampling if the same oscillator is system and ADC clock
- *     -> PIOSC ADC clock with the MOSC system clock (CLK module).
+ *     -> PIOSC ADC clock with the MOSC system clock and the PLL kept
+ *     powered (CLK module; without the PLL the sequencer stays BUSY).
  *   - ADC#01: retriggering a running sequencer makes it sample
  *     continuously -> ADC_voidStartConversion does nothing while a
  *     conversion is running (Global_u8Busy).
@@ -74,8 +75,8 @@ void ADC_voidInit(void)
     {
     }
 
-    /* Errata ADC#08 / [DS] 13.3.2.6: ADC clock = PIOSC (after the reset,
-       which would clear ADCCC). */
+    /* Errata ADC#08 / [DS] 13.3.2.6 / 13.4.1: ADC clock = PIOSC, PLL kept
+       powered (after the reset, which would clear ADCCC). */
     CLK_voidSetAdcClockPiosc();
 
     /* [DS] 13.4.1 steps 2-5: PE3 = analog input AIN0. */
