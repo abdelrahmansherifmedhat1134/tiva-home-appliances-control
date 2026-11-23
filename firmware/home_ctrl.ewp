@@ -4239,6 +4239,14 @@
                 <configuration>test_base</configuration>
             </excluded>
         </file>
+        <file>
+            <name>$PROJ_DIR$\test_mains\test_mcal.c</name>
+            <excluded>
+                <configuration>app</configuration>
+                <configuration>test_base</configuration>
+                <configuration>spike</configuration>
+            </excluded>
+        </file>
     </group>
     <group>
         <name>lib</name>
