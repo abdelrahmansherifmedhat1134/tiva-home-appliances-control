@@ -52,10 +52,18 @@ The board connects a phone (over an HC-05 Bluetooth module) to two relays, a doo
 | Item | Choice | Reason |
 |---|---|---|
 | System clock | **MOSC, 16 MHz crystal Y2**, PLL bypassed | [UG] §2.2.3 "Clocking": the LaunchPad uses a 16.0 MHz crystal (Y2) for the main oscillator. [DS] Table 24-21: with the PLL bypassed and the ADC running, the system clock must be 16 MHz within 15.9952–16.0048 MHz (±0.03 %); the PIOSC is only ±1 % calibrated / ±3 % over temperature ([DS] §5.2.5.3) and errata ELEC#05 allows more. The crystal meets the limit; the PIOSC does not. |
-| ADC clock | **PIOSC** (ADCCC.CS = PIOSC) | Errata ADC#08 workaround: the ADC does not sample when the same oscillator (PIOSC or MOSC) is both system clock and ADC clock. [DS] §13.3.2.6 "Module Clocking": to clock the ADC from the PIOSC, power up the PLL, select the PIOSC in ADCCC, then power the PLL down. |
+| ADC clock | **PIOSC** (ADCCC.CS = PIOSC) | Errata ADC#08 workaround: the ADC does not sample when the same oscillator (PIOSC or MOSC) is both system clock and ADC clock. [DS] §13.3.2.6 "Module Clocking": to clock the ADC from the PIOSC, power up the PLL, select the PIOSC in ADCCC, then power the PLL down. The PLL stays powered (bypassed) because the ADC does not convert without it (decision 24). |
 | Reset clock | PIOSC (reset default) | Used only until `CLK_voidInit` switches to the MOSC. |
 
-`CLK_voidInit` sequence (register details are written in the MCAL CLK driver, with [DS] §5.2.5 as reference): set RCC.XTAL = 0x15 (16.0 MHz, [DS] RCC register field table), enable the main oscillator (MOSCDIS = 0), wait for the MOSC to be valid (init only), select OSCSRC = MOSC with BYPASS = 1, then do the ADCCC sequence above when the ADC is initialised. With the MOSC as system clock and the PIOSC as ADC clock, the system clock (16 MHz) is not lower than the ADC clock, as [DS] §13.3.2.6 requires.
+`CLK_voidInit` sequence ([DS] §5.2.5, RCC/RIS/MOSCCTL registers; details in the header of `lib/MCAL/CLK/CLK.c`):
+1. RCC: XTAL = 0x15 (16.0 MHz), MOSCDIS = 0 (MOSC on), OSCSRC still PIOSC, BYPASS = 1, PWRDN = 1 (PLL off until the ADC is initialised), USESYSDIV = 0.
+2. Wait (init only, bounded by `CLK_MOSC_WAIT_LOOPS`) for RIS.MOSCPUPRIS, the MOSC start-up timer.
+3. MOSCCTL: CVAL = 1 (MOSC monitor on), MOSCIM = 1 (a failure falls back to the PIOSC and sets RIS.MOFRIS, no reset). Enabled only now, because the monitor would flag a MOSC that is still off, and MOFRIS cannot be cleared by software.
+4. If MOSCPUPRIS is set and MOFRIS is clear: OSCSRC = MOSC. Otherwise the board stays on the 16 MHz PIOSC and `CLK_u8GetSysClkSource()` returns `CLK_SOURCE_PIOSC` (bench test T-MCAL-01 fails; the ADC then does not sample, errata ADC#08, but nothing blocks).
+
+`CLK_voidSetAdcClockPiosc` (called by `ADC_voidInit` after the ADC0 clock is on and ADC0 has been reset): PWRDN = 0 (PLL up, system clock unchanged because BYPASS = 1), wait for PLLSTAT.LOCK (bounded), ADCCC.CS = PIOSC. The PLL then **stays powered** (decision 24): [DS] §13.3.2.6 says to disable it again, but on this board the ADC sequencer then stays BUSY forever and ADC0 cannot even be reset; with the PLL powered it converts normally (measured with `test_mains/diag_adc.c`, matching [DS] §13.4.1 "the PLL must be enabled"). The PLL never clocks the CPU. With the MOSC as system clock and the PIOSC as ADC clock, the system clock (16 MHz) is not lower than the ADC clock, as [DS] §13.3.2.6 requires.
+
+MOSC failure after it has been running is not detected (errata SYSCTL#03; the TI workaround, watchdog 1 on the PIOSC, is outside the scope of the brief).
 
 80 MHz (PLL) is not needed: the heaviest work is a few dozen bytes per 10 ms.
 
@@ -65,20 +73,28 @@ The board connects a phone (over an HC-05 Bluetooth module) to two relays, a doo
 
 ### 4.1 MCAL
 
-| Module | Responsibility | Main API (draft) | Interrupt |
+| Module | Responsibility | API | Interrupt |
 |---|---|---|---|
-| `CLK` | System clock (Section 3), peripheral clock gating helper | `CLK_voidInit()` | — |
-| `GPIO` | Port clock, direction, digital enable, pull-up, alternate function, analog mode, open-drain, read/write one pin | `GPIO_voidInitPort`, `GPIO_voidSetPinDirection`, `GPIO_voidSetPinValue`, `GPIO_u8GetPinValue`, `GPIO_voidSetPinPullUp`, `GPIO_voidSetPinAltFunc`, `GPIO_voidSetPinAnalog` | — |
-| `UART` | UART0 (debug, 115200) and UART1 (HC-05, 9600), 8N1, FIFOs on; RX ring and TX ring per channel | `UART_voidInit(ch)`, `UART_u8ReceiveByte(ch, *byte)`, `UART_u8SendString(ch, str)` | `UART0_Handler`, `UART1_Handler`: RX → RX ring; TX FIFO refilled from TX ring |
-| `ADC` | ADC0, sample sequencer 3, one channel (AIN0 = PE3), processor trigger, hardware averaging | `ADC_voidInit()`, `ADC_voidStartConversion()`, `ADC_u8GetResult(*u16)` | — (polled flag, non-blocking) |
-| `SYSTICK` | 1 ms tick, reload `SYSCLK_HZ / 1000 - 1`, core clock | `SYSTICK_voidInit()`, `SYSTICK_u32GetTick()` | `SysTick_Handler`: increments the tick |
-| `NVIC` | Enable a peripheral IRQ, global interrupt enable/disable (`intrinsics.h`, the only compiler intrinsics in the project) | `NVIC_voidEnableIrq(n)`, `NVIC_voidEnableGlobal()`, `NVIC_voidDisableGlobal()` | — |
+| `CLK` | System clock (Section 3); PIOSC ADC clock | `CLK_voidInit()`, `CLK_voidSetAdcClockPiosc()`, `CLK_u8GetSysClkSource()` → `CLK_SOURCE_MOSC / _PIOSC / _OTHER` | — |
+| `GPIO` | Port clock, direction + digital enable, pull-up, open-drain, alternate function (AFSEL + PCTL), analog mode, read/write one pin through the masked DATA address; refuses the reserved pins of `GPIO_cfg.h` (PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0) | `GPIO_voidInitPort(port)`, `GPIO_voidSetPinDirection(port, pin, GPIO_INPUT/OUTPUT)`, `GPIO_voidInitOutputPin(port, pin, level)` (glitch-free first level, SYS-02), `GPIO_voidSetPinValue(port, pin, GPIO_LOW/HIGH)`, `GPIO_u8GetPinValue(port, pin)`, `GPIO_voidSetPinPullUp(port, pin, GPIO_ENABLE/DISABLE)`, `GPIO_voidSetPinOpenDrain(port, pin, en)`, `GPIO_voidSetPinAltFunc(port, pin, pmc)`, `GPIO_voidSetPinAnalog(port, pin)` | — |
+| `UART` | UART0 (debug, 115200) and UART1 (HC-05, 9600), 8N1, FIFOs on; RX ring and TX ring per channel | `UART_voidInit(UART_CH0/CH1)`, `UART_u8ReceiveByte(ch, *byte)` → `UART_OK / UART_NO_DATA`, `UART_u8SendString(ch, str)` → `UART_OK / UART_BUSY` (whole string or nothing), `UART_u8GetTxFree(ch)` | `UART0_Handler`, `UART1_Handler`: RX FIFO → RX ring; TX ring → TX FIFO |
+| `ADC` | ADC0, sample sequencer 3, AIN0 = PE3, processor trigger, 16× hardware averaging | `ADC_voidInit()`, `ADC_voidStartConversion()` (ignored while one runs), `ADC_u8GetResult(*u16)` → `ADC_OK / ADC_BUSY / ADC_NO_RESULT` | — (polled, non-blocking) |
+| `SYSTICK` | 1 ms tick, reload `SYSCLK_HZ / 1000 - 1` (compile-time 24-bit check), system clock source | `SYSTICK_voidInit()`, `SYSTICK_u32GetTick()` | `SysTick_Handler`: increments the tick |
+| `NVIC` | Enable a peripheral IRQ, set an IRQ pending, global interrupt enable/disable (`intrinsics.h`, the only compiler intrinsics in the project) | `NVIC_voidEnableIrq(n)`, `NVIC_voidSetPendingIrq(n)`, `NVIC_voidEnableGlobal()`, `NVIC_voidDisableGlobal()` | — |
 
-Interrupt model: each handler is named exactly as in `startup/startup_ewarm.c`. No module needs a callback: the UART handler only moves bytes between the hardware FIFO and the ring buffers, the SysTick handler only counts. (CLAUDE.md §4 allows the callback pattern; it is not used because nothing above MCAL has work to do inside an interrupt.)
+`RINGBUF` (`lib/Common/RINGBUF`, decision 13): `RINGBUF_voidInit(*ring, *storage, size)` (size a power of two, 2–128, checked at compile time by the user with `RINGBUF_SIZE_IS_VALID`), `RINGBUF_u8Push` → `RINGBUF_OK / RINGBUF_FULL`, `RINGBUF_u8Pop` → `RINGBUF_OK / RINGBUF_EMPTY`, `RINGBUF_u8GetCount`, `RINGBUF_u8GetFree`.
 
-Baud divisor (compile time, [DS] UART "Baud-Rate Generation"): `BRD × 64 = (SYSCLK_HZ × 4 + baud / 2) / baud`; IBRD = BRD64 / 64, FBRD = BRD64 % 64. At 16 MHz: 9600 → IBRD 104, FBRD 11 (error 0.01 %); 115200 → IBRD 8, FBRD 44 (error 0.08 %).
+MCAL modules call each other where the hardware requires it: `UART` uses `GPIO` (pins), `NVIC` (its IRQ line) and `RINGBUF`; `ADC` uses `GPIO` (PE3) and `CLK` (ADC clock).
 
-ADC: one conversion with 16× hardware averaging (ADCSAC) takes about 16 µs. The 100 ms task reads the previous result (if ready) and then starts the next conversion, so a sequencer is never retriggered before it finished (errata ADC#01). Only SS3 is used (ADC#07). ADC0 is reset with `SRADC` after its clock is enabled and before it is configured (ADC#14). PE3 is in analog mode (AMSEL set, DEN clear); ADC#13 has no effect with the LM35's low output impedance.
+Interrupt model: each handler is named exactly as in `startup/startup_ewarm.c`. No module needs a callback: the UART handler only moves bytes between the hardware FIFOs and the ring buffers, the SysTick handler only counts (decision 19). `UART_voidInit` enables its channel's IRQ line in the NVIC; the handlers run once `main` enables interrupts globally.
+
+UART transmit start: the TX interrupt is raised only when the TX FIFO level passes the trigger level ([DS] §14.3.9), so an idle UART never raises it by itself. `UART_u8SendString` queues the string and then sets the channel's IRQ pending (`NVIC_voidSetPendingIrq`, a write-1 register); the handler fills the FIFO and the FIFO-level interrupt keeps it filled until the ring is empty. TXIM stays enabled, so `UARTIM` is written only at init and the handler is the only consumer of the TX ring.
+
+Baud divisor (compile time, [DS] §14.3.2): `BRD × 64 = (SYSCLK_HZ × 4 + baud / 2) / baud`; IBRD = BRD64 / 64, FBRD = BRD64 % 64. At 16 MHz: 9600 → IBRD 104, FBRD 11 (9599.5 baud, error −0.005 %); 115200 → IBRD 8, FBRD 44 (115 108 baud, error −0.08 %). RX interrupt at ½ FIFO plus the receive timeout; TX interrupt at ½ FIFO.
+
+ADC: one conversion with 16× hardware averaging (ADCSAC) takes about 16 µs. The caller collects the previous result (if ready) and then starts the next conversion; `ADC_voidStartConversion` does nothing while a conversion is not yet collected, so a sequencer is never retriggered before it finished (errata ADC#01). Only SS3 is used (ADC#07). ADC0 is reset with `SRADC` after its clock is enabled and before it is configured (ADC#14); the ADCCC write comes after that reset. PE3 is in analog mode (AFSEL set, DEN clear, AMSEL set); ADC#13 has no effect with the LM35's low output impedance.
+
+GPIO and safe start (SYS-02): a level written to GPIODATA while the pin is an input is **not** kept (measured by T-MCAL-04; [DS] §10.5 GPIODATA only promises that written values reach pins configured as outputs). `GPIO_voidInitOutputPin(port, pin, level)` therefore clears DEN first (the pin is "undriven (tristate)", [DS] §10.5 GPIODEN), sets DIR = output, writes the level (accepted now), and only then sets DEN: the first level the pin drives is the requested one. T-MCAL-04 checks it on the real pins (PA2 latch left high, `GPIO_voidInitOutputPin(low)` drives low). `GPIO_voidSetPinDirection(OUTPUT)` keeps the level last written while the pin was an output (low after reset).
 
 ### 4.2 HAL
 
@@ -90,7 +106,7 @@ ADC: one conversion with 16× hardware averaging (ADCSAC) takes about 16 µs. Th
 | `LED` | PF1/PF2/PF3 | `LED_voidInit()`, `LED_voidSet(color)`, `LED_voidToggle(color)` |
 | `BT` | UART1, 9600 baud, newline | `BT_voidInit()`, `BT_u8ReadByte(*byte)`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) |
 
-Safe start (SYS-02): `RELAY_voidInit` writes the OFF level to the data register **before** setting the pin as output, so the pin goes from input (high impedance, relay de-energised) straight to OFF. [DS] §10.5, GPIODATA: written values reach the pin only when the pin is configured as output, so the value is in place when the direction changes. `RELAY_voidInit` is the first module init after the clock.
+Safe start (SYS-02): `RELAY_voidInit` sets each relay pin with `GPIO_voidInitOutputPin(port, pin, OFF level)`, so the pin goes from reset (DEN = 0, undriven; an active-low module stays released) straight to driving OFF, with no other level in between (Section 4.1, decision 25). `RELAY_voidInit` is the first module init after the clock.
 
 LM35 conversion: `temp_x10 = adc × 3300 / 4096` (3.3 V reference, 12 bits, 10 mV/°C → 1 mV = 0.1 °C). The product fits in `u32` (max 4095 × 3300 = 13 513 500). Integer division truncates toward zero (decision 9). Resolution 0.08 °C per count.
 
@@ -143,7 +159,8 @@ Load: at 9600 baud at most ~10 bytes arrive per 10 ms; the RX ring (64 bytes) ho
 Shared data between interrupt and loop:
 - Tick: `volatile u32`, written only by the handler.
 - Ring buffers: single producer, single consumer. Each side writes only its own index (`volatile u8`), and writes the data byte before moving its index, so no critical section is needed.
-- The UART driver re-enables its TX interrupt after queuing bytes; this read-modify-write of `UARTIM` is done with interrupts disabled for a few instructions (inside MCAL only).
+- UART transmit start: `UART_u8SendString` sets the channel's IRQ pending in the NVIC (write-1 register, no read-modify-write); `UARTIM` is written only at init (Section 4.1), so no critical section is needed in the driver.
+- GPIO configuration registers are changed only during init; pin reads and writes use the masked DATA address (one store per pin).
 
 ---
 
@@ -153,11 +170,12 @@ Shared data between interrupt and loop:
 
 ```
 RESET
+  -> NVIC_voidDisableGlobal  (PRIMASK = 0 after reset: no interrupt before init is done)
   -> CLK_voidInit            (MOSC 16 MHz, Section 3)
-  -> RELAY_voidInit          (both relays OFF before pins become outputs, SYS-02)
+  -> RELAY_voidInit          (both relay pins start driving OFF: GPIO_voidInitOutputPin, SYS-02)
   -> LED, DOORSW, LM35 (ADC), BT (UART1) init
   -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO init
-  -> SYSTICK_voidInit, SCHED_voidInit(0), NVIC enable UART1 IRQ, global enable
+  -> SYSTICK_voidInit, SCHED_voidInit(0), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
   -> LOOP forever:
         now = SYSTICK_u32GetTick()
         if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); PROTO_voidTask()
@@ -258,25 +276,34 @@ Every second: send `TEMP:xx.x`. Because the alarm is evaluated in the 1 s task a
 
 ---
 
-## 8. Memory budget (estimate; replaced by the map-file figures after the Phase 3 build)
+## 8. Memory
+
+Figures from the IAR map files (`firmware/build/<configuration>/List/<configuration>.map`), IAR EWARM 9.10, optimisation as in the project.
+
+| Configuration | Code (flash) | Read-only data (flash) | Read/write data (RAM) | Notes |
+|---|---|---|---|---|
+| `test_mcal` | 7 696 B | 3 068 B | 2 683 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
+| `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL code. Replaced after the Phase 3 build. |
+
+Planned RAM for the application (to be confirmed by the Phase 3 map file):
 
 | Item | RAM (bytes) |
 |---|---|
 | UART1 rings: RX 64, TX 128 | 192 |
-| UART0 rings: RX 16, TX 128 (test programs; small in `app`) | 144 |
+| UART0 rings: RX 16, TX 128 | 144 |
 | CMD line buffer | 32 |
 | MAVG window (10 × `s16`) + state | ~30 |
 | Other module state | < 64 |
 | Stack (linker file) | 2048 |
 | **Total** | **< 2.6 KB of 32 KB** |
 
-Flash: estimated < 8 KB of 256 KB. Text constants are `const` (flash).
+Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
 
 ---
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–20 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–25 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -286,7 +313,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–20 are decisions thi
 | 4 | Line terminator sent | `\n`; `\n` and `\r\n` accepted | |
 | 5 | Door polarity | Magnet near = contact closed = PA4 low = CLOSED | `DOORSW_CLOSED_LEVEL` in `DOORSW_cfg.h`; verified at Stage 2. |
 | 6 | Relay polarity | Active-low until tested | `RELAY_ACTIVE_LEVEL` in `RELAY_cfg.h`; verified at Stage 3 (`hardware_safety.md`). |
-| 7 | System clock | **16 MHz MOSC crystal (Y2) as system clock, PIOSC as ADC clock**, PLL off | Section 3. Needed for the ADC (errata ADC#08, [DS] Table 24-21) and gives crystal-accurate baud and tick (ELEC#05). `SYSCLK_HZ` stays 16 MHz, so `test_base` and all divisors are unchanged. |
+| 7 | System clock | **16 MHz MOSC crystal (Y2) as system clock, PIOSC as ADC clock**, PLL bypassed (powered only for the ADC, decision 24) | Section 3. Needed for the ADC (errata ADC#08, [DS] Table 24-21) and gives crystal-accurate baud and tick (ELEC#05). `SYSCLK_HZ` stays 16 MHz, so `test_base` and all divisors are unchanged. |
 | 8 | Limit range | Any integer that fits `s16` (−32768 … 32767); non-numeric text rejected | |
 | 9 | TEMP rounding | Truncate toward zero, one decimal | |
 | 10 | Toolchain | IAR EWARM 9.10 only | Decided in Phase 0. |
@@ -300,3 +327,8 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–20 are decisions thi
 | 18 | TX buffer full | A line that does not fit in the TX ring is dropped whole (never cut) | Only possible if the phone floods `STATUS?`. |
 | 19 | Callbacks from MCAL | Not used | No module above MCAL needs to run inside an interrupt. |
 | 20 | Relay drive mode | Push-pull output; open-drain (PA2/PA3 are 5 V tolerant) if a module does not release at 3.3 V | `RELAY_DRIVE_OPEN_DRAIN` in `RELAY_cfg.h`; decided at Stage 3. |
+| 21 | UART transmit start | Set the UART IRQ pending in the NVIC after queuing; TXIM always enabled | The TX interrupt is level-transition based ([DS] §14.3.9); avoids a read-modify-write of `UARTIM` and keeps the handler the only TX-ring consumer (Section 4.1). |
+| 22 | MOSC failure | MOSC monitor on (CVAL), MOSCIM = 1: stay on the PIOSC and report it | A crystal that never starts leaves the board running on the PIOSC instead of a dead clock; `CLK_u8GetSysClkSource` reports it. Loss after start is not detected (errata SYSCTL#03). |
+| 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), CLAUDE.md §7.1; `GPIO_cfg.h`. |
+| 24 | PLL for the ADC | PLL powered up by `CLK_voidSetAdcClockPiosc` and left powered (bypassed) | Bench result (`diag_adc`, revision 7): with ADCCC = PIOSC the ADC converts only while the PLL is powered; powering it down as [DS] §13.3.2.6 describes leaves SS3 BUSY and ADC0 unresettable. Cost: the PLL's supply current; it never clocks the CPU. |
+| 25 | Safe-start output order | `GPIO_voidInitOutputPin`: DEN off, DIR output, DATA = level, DEN on | Bench result (T-MCAL-04): writing DATA while the pin is an input is ignored by the hardware, so "write the level, then set the direction" cannot work on this chip. With DEN off the pin does not drive, so the level is set before the first driven edge. |

@@ -19,7 +19,7 @@ Every requirement of CLAUDE.md §6 is covered by at least one bench step (Sectio
 | `test_app` | `test_mains/test_app.c` | 3 | APPLIANCE, DOOR, CLIMATE, PROTO |
 | `app` | `src/APP/main.c` | 4 | acceptance (Section 6) |
 
-Common output rules: UART0 at 115200 8N1 (LaunchPad virtual COM port). One line per check, `[PASS] <module>: <what>` or `[FAIL] <module>: <what>`, then `SUMMARY: <p> passed, <f> failed`. LED: blinking blue while running, solid green when all passed, fast-blinking red on any failure. A manual check prints `[TODO] <instruction> -> expect <result>` and waits (by the scheduler tick, not a delay) for the event or a timeout of 20 s, which counts as a failure.
+Common output rules: UART0 at 115200 8N1 (LaunchPad virtual COM port). One line per check, `[PASS] <module>: <what>` or `[FAIL] <module>: <what>`, then `SUMMARY: <p> passed, <f> failed`. LED: blinking blue while running, solid green when all passed, fast-blinking red on any failure. A manual check prints `[TODO] <instruction> -> expect <result>` then waits, with no time limit, until Enter is pressed in the terminal; from then it waits (by the scheduler tick, not a delay) for the event or a timeout of 60 s, which counts as a failure.
 
 Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone app such as "Serial Bluetooth Terminal", or the PC paired with the HC-05); multimeter; a jumper wire; the door magnet; a warm finger or hair dryer on low for the LM35.
 

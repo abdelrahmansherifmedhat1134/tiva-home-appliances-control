@@ -51,7 +51,7 @@ Relay modules differ; most 2-channel 5 V modules are **active-low** (input LOW =
    - b. Module jumper (JD-VCC/VCC) set so that the optocoupler side runs from 3.3 V, if the module has that option.
    - c. An NPN transistor stage per channel.
    The pin assignment never changes.
-5. Safe start (SYS-02): press RESET and power-cycle the board several times with the module connected: no relay may click or flash its LED. The firmware writes the OFF level before making the pin an output; between reset and init the pin is a high-impedance input, which leaves an active-low module released.
+5. Safe start (SYS-02): press RESET and power-cycle the board several times with the module connected: no relay may click or flash its LED. The firmware sets the OFF level while the pin is still undriven (digital enable off) and only then lets it drive (`GPIO_voidInitOutputPin`); between reset and init the pin is a high-impedance input, which leaves an active-low module released.
 6. Record the result (polarity, drive mode, any fix) in `problems_log.md` and in `RELAY_cfg.h`.
 
 ## 5. Door switch and LM35 checks (Stage 2)
