@@ -13,3 +13,4 @@
 -Ilib/MCAL/CLK
 -Ilib/MCAL/GPIO
 -Ilib/MCAL/SYSTICK
+-Ilib/MCAL/UART
