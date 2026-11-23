@@ -113,7 +113,7 @@ Report sections, flowcharts, wiring diagrams, demo-video script, release archive
 - Layout: 4 spaces, no tabs; Allman braces (opening brace on its own line), also for empty loops; `switch` cases indented one level.
 - Names: `Global_u32X` (file-scope, `static`), `Local_u8X` (locals), `Copy_u8X` (parameters), `MOD_UPPER_CASE` for constants and config macros; integer constants carry `U`/`UL`.
 - Common headers live in `firmware/lib/Common/`: `std_types.h`, `Bit_math.h`, `SYS_cfg.h` (holds `SYSCLK_HZ`).
-- Interrupts: handlers use the exact names from the startup file (`SysTick_Handler`, `UART1_Handler`, …). MCAL stores a callback pointer; the layer above registers its function (`MOD_voidSetCallBack_X`). Handlers do no real work.
+- Interrupts: handlers use the exact names from the startup file (`SysTick_Handler`, `UART1_Handler`, …). Handlers do no real work. The callback pattern (MCAL stores a pointer, the layer above registers it with `MOD_voidSetCallBack_X`) is allowed but not used in this project: no module above MCAL needs to run inside an interrupt (`docs/architecture.md` decision 19).
 - Return values: small `u8` status where a call can fail, otherwise `void`.
 - Toolchain chosen: IAR EWARM 9.10 (full licence), built with `iarbuild`, flashed from the IAR IDE (Section 2). Exact version string and project options: _fill in from the Phase 0 project_.
 - Compiler-specific code: none in modules. The only intrinsics (`__enable_interrupt`/`__disable_interrupt` from `intrinsics.h`) are called in one MCAL function. Startup/vector table and linker configuration are toolchain files kept in `firmware/startup/`.
@@ -128,9 +128,10 @@ Plain C, readable, well commented, no clever tricks. Do not introduce what the p
 | Layer | Modules |
 |---|---|
 | **APP** | `APPLIANCE` (lamp + plug), `DOOR`, `CLIMATE` (temperature, limit, alarm), `PROTO` (command parsing, replies, periodic reports) |
-| **SERVICE** | `SCHED` (tick + task flags), `RINGBUF`, `CMD` (line assembly + parsing), `MAVG` (moving average), `FMT` (number → text) |
+| **SERVICE** | `SCHED` (tick + task flags), `CMD` (line assembly + parsing), `MAVG` (moving average), `FMT` (number → text) |
 | **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1) |
 | **MCAL** | `CLK`, `GPIO`, `UART` (UART1 for HC-05, UART0 for debug), `ADC`, `SYSTICK`, `NVIC`/interrupt enable |
+| **Common** | `std_types.h`, `Bit_math.h`, `SYS_cfg.h`, `RINGBUF` (byte ring buffer, in `lib/Common/` because the MCAL UART driver needs it; `docs/architecture.md` decision 13) |
 
 Rules:
 - A layer only calls the layer directly below it (APP may also use SERVICE). MCAL never includes HAL/APP headers.
@@ -277,7 +278,7 @@ Not allowed: new messages on the Bluetooth link, new pins, anything that changes
 4. **Line terminator sent by the board:** `\n`; the board accepts `\n` and `\r\n`.
 5. **Door polarity:** magnet near the sensor = circuit closed = pin low = door CLOSED. Confirm on the real sensor; it is one `#define`.
 6. **Relay polarity:** active-low until the module is tested (Stage 3).
-7. **System clock:** 16 MHz (`SYSCLK_HZ`). PIOSC until the ADC driver; **open:** errata ADC#08 stops the ADC when the PIOSC is both system and ADC clock, and ELEC#05 allows > ±3 % PIOSC error. Recommended: the 16 MHz MOSC crystal as system clock, PIOSC as ADC clock (errata workaround 2). 80 MHz PLL only if the team needs it.
+7. **System clock:** decided — 16 MHz (`SYSCLK_HZ`) from the **MOSC crystal (Y2)** as system clock, **PIOSC as ADC clock**, PLL off (`docs/architecture.md` §3, decision 7). Reason: errata ADC#08 stops the ADC when the same oscillator is system and ADC clock, and ELEC#05 allows > ±3 % PIOSC error. The PIOSC runs only from reset until `CLK_voidInit`.
 8. **Limit range:** accept any integer that fits `s16`; reject non-numeric text.
 9. **TEMP rounding:** truncate toward zero, one decimal.
 10. **Toolchain:** decided — IAR EWARM only (Section 2).
