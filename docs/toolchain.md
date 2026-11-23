@@ -28,6 +28,7 @@ Status: Phase 0. Reference for building, flashing and debugging the firmware.
 | `test_base` | `test_mains/test_base.c` | Phase 0 board smoke test. |
 | `spike` | `test_mains/spike_blink.c` | Phase 0 toolchain spike (PF1 blink). |
 | `test_mcal` | `test_mains/test_mcal.c` | MCAL bench test T-MCAL-01 … 11 (`test_plan.md` §2); options cloned from `test_base`. |
+| `diag_adc` | `test_mains/diag_adc.c` | ADC clock diagnostic: tries five ADC clock set-ups and prints the registers (found that the ADC needs the PLL powered, architecture.md decision 24). |
 | `test_<layer>` | `test_mains/test_<layer>.c` | One per layer, added with the layer. |
 
 ## 3. Build
