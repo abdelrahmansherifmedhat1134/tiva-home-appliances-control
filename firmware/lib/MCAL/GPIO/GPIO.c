@@ -116,7 +116,10 @@ void GPIO_voidSetPinDirection(u8 Copy_u8Port, u8 Copy_u8Pin, u8 Copy_u8Direction
     {
         Local_pu32Base = Global_apu32PortBase[Copy_u8Port];
 
-        /* [DS] 10.3 steps 2, 3, 6. DATA is not written (REQ SYS-02). */
+        /* [DS] 10.3 steps 2, 3, 6. DATA is not written (REQ SYS-02).
+           ASSUMPTION: the DATA latch keeps a value written while the pin
+           is an input ([DS] 10.5 only says it is driven once the pin is an
+           output); checked on the board by T-MCAL-04. */
         if (Copy_u8Direction == GPIO_OUTPUT)
         {
             SET_BIT(Local_pu32Base[GPIO_OFS_DIR], Copy_u8Pin);

@@ -29,7 +29,9 @@
 #define UART0_TX_PIN            GPIO_PIN1
 #define UART0_PIN_PMC           1U
 
-/* UART1: HC-05 Bluetooth module (9600 8N1 factory setting, REQ COM-01). */
+/* UART1: HC-05 Bluetooth module (REQ COM-01: 9600 8N1).
+   ASSUMPTION: the module still has its factory baud rate 9600 (checked
+   at Stage 2, T-HAL-08). */
 #define UART1_BAUD              9600UL
 #define UART1_RX_RING_SIZE      64U
 #define UART1_TX_RING_SIZE      128U
