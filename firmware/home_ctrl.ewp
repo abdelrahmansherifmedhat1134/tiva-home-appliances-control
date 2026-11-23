@@ -333,6 +333,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\ADC</state>
                     <state>$PROJ_DIR$\lib\MCAL\UART</state>
                     <state>$PROJ_DIR$\lib\MCAL\SYSTICK</state>
                     <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
@@ -1382,6 +1383,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\ADC</state>
                     <state>$PROJ_DIR$\lib\MCAL\UART</state>
                     <state>$PROJ_DIR$\lib\MCAL\SYSTICK</state>
                     <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
@@ -2431,6 +2433,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\ADC</state>
                     <state>$PROJ_DIR$\lib\MCAL\UART</state>
                     <state>$PROJ_DIR$\lib\MCAL\SYSTICK</state>
                     <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
@@ -3480,6 +3483,7 @@
                     <name>CCIncludePath2</name>
                     <state>$PROJ_DIR$\lib\Common</state>
                     <state>$PROJ_DIR$\lib\MCAL</state>
+                    <state>$PROJ_DIR$\lib\MCAL\ADC</state>
                     <state>$PROJ_DIR$\lib\MCAL\UART</state>
                     <state>$PROJ_DIR$\lib\MCAL\SYSTICK</state>
                     <state>$PROJ_DIR$\lib\MCAL\GPIO</state>
@@ -4322,6 +4326,19 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\lib\MCAL\UART\UART.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                </excluded>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\ADC\ADC.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\ADC\ADC_cfg.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\MCAL\ADC\ADC.c</name>
                 <excluded>
                     <configuration>test_base</configuration>
                     <configuration>spike</configuration>
