@@ -340,6 +340,11 @@
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
+                    <state>$PROJ_DIR$\lib\HAL\LED</state>
+                    <state>$PROJ_DIR$\lib\HAL\RELAY</state>
+                    <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LM35</state>
+                    <state>$PROJ_DIR$\lib\HAL\BT</state>
                 </option>
                 <option>
                     <name>CCStdIncCheck</name>
@@ -1390,6 +1395,11 @@
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
+                    <state>$PROJ_DIR$\lib\HAL\LED</state>
+                    <state>$PROJ_DIR$\lib\HAL\RELAY</state>
+                    <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LM35</state>
+                    <state>$PROJ_DIR$\lib\HAL\BT</state>
                 </option>
                 <option>
                     <name>CCStdIncCheck</name>
@@ -2440,6 +2450,11 @@
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
+                    <state>$PROJ_DIR$\lib\HAL\LED</state>
+                    <state>$PROJ_DIR$\lib\HAL\RELAY</state>
+                    <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LM35</state>
+                    <state>$PROJ_DIR$\lib\HAL\BT</state>
                 </option>
                 <option>
                     <name>CCStdIncCheck</name>
@@ -3490,6 +3505,11 @@
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
+                    <state>$PROJ_DIR$\lib\HAL\LED</state>
+                    <state>$PROJ_DIR$\lib\HAL\RELAY</state>
+                    <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LM35</state>
+                    <state>$PROJ_DIR$\lib\HAL\BT</state>
                 </option>
                 <option>
                     <name>CCStdIncCheck</name>
@@ -4540,6 +4560,11 @@
                     <state>$PROJ_DIR$\lib\MCAL\CLK</state>
                     <state>$PROJ_DIR$\lib\MCAL\NVIC</state>
                     <state>$PROJ_DIR$\lib\Common\RINGBUF</state>
+                    <state>$PROJ_DIR$\lib\HAL\LED</state>
+                    <state>$PROJ_DIR$\lib\HAL\RELAY</state>
+                    <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LM35</state>
+                    <state>$PROJ_DIR$\lib\HAL\BT</state>
                 </option>
                 <option>
                     <name>CCStdIncCheck</name>
@@ -5413,6 +5438,24 @@
                 <excluded>
                     <configuration>test_base</configuration>
                     <configuration>spike</configuration>
+                </excluded>
+            </file>
+        </group>
+        <group>
+            <name>HAL</name>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LED\LED.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LED\LED_cfg.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LED\LED.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                    <configuration>test_mcal</configuration>
+                    <configuration>diag_adc</configuration>
                 </excluded>
             </file>
         </group>

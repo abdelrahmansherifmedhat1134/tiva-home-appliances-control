@@ -15,3 +15,8 @@
 -Ilib/MCAL/SYSTICK
 -Ilib/MCAL/UART
 -Ilib/MCAL/ADC
+-Ilib/HAL/LED
+-Ilib/HAL/RELAY
+-Ilib/HAL/DOORSW
+-Ilib/HAL/LM35
+-Ilib/HAL/BT
