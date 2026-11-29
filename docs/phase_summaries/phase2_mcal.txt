@@ -1,0 +1,281 @@
+PHASE 2 SUMMARY - MCAL LAYER
+============================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Abdelrahman Sherif Medhat
+Phase   : 2 - Implementation, layer 1 of 4: MCAL (the register drivers)
+Result  : merged into main (pull request #4); bench test test_mcal on
+          the real board: 17 passed, 0 failed (2026-11-24)
+Reader  : any team member who did not work on this layer. After reading
+          this file you should know what the MCAL drivers do, what went
+          wrong on the real board and how it was fixed, and what the HAL
+          layer can build on.
+
+
+1. WHAT THIS LAYER WAS FOR
+--------------------------
+MCAL (microcontroller abstraction layer) is the bottom layer: the only
+code in the project that touches the chip's registers. Everything above
+it (HAL, SERVICE, APP) calls MCAL functions and never sees a register.
+If MCAL works, the layers above can be written and tested without
+looking at the datasheet again.
+
+Every driver was written from TI's own documents for our board:
+  - the datasheet SPMS376E (written [DS] in the code),
+  - the silicon errata SPMZ849F for revision 7, our chip ([ER]).
+The header of every driver lists the datasheet sections it used and the
+errata items checked. Each register sequence has a short [DS] comment.
+
+Before the drivers, CLAUDE.md was brought in line with the Phase 1
+design (clock decided, RINGBUF in Common, no callbacks from MCAL).
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Abdelrahman (R1) unless stated otherwise. Each MCAL module is a
+folder firmware/lib/MCAL/<MOD>/ with <MOD>.c, <MOD>.h, <MOD>_cfg.h.
+
+  lib/Common/RINGBUF/        byte ring buffer (owner: Zeyad Osama, R3;
+                             written now because UART needs it)
+  lib/MCAL/NVIC/             interrupt enable / pending, global on/off
+  lib/MCAL/CLK/              system clock and ADC clock
+  lib/MCAL/GPIO/             pins: direction, level, pull-up, alternate
+                             function, analog
+  lib/MCAL/SYSTICK/          1 ms tick
+  lib/MCAL/UART/             UART0 (PC terminal) and UART1 (HC-05)
+  lib/MCAL/ADC/              ADC0 on PE3 (the LM35 input)
+  lib/Common/SYS_cfg.h       comment only: the clock source is the MOSC
+  test_mains/test_mcal.c     bench test of the layer (T-MCAL-01..11)
+  test_mains/diag_adc.c      ADC clock diagnostic (see section 6)
+  home_ctrl.ewp / .ewd       new IAR configurations test_mcal, diag_adc;
+                             include paths; MCAL sources built in app,
+                             test_mcal and diag_adc (not in test_base)
+  compile_flags.txt          include paths for the clangd editor
+  docs/architecture.md       real APIs (4.1), clock (3), memory (8),
+                             decisions 21-25
+  docs/toolchain.md          include paths, new configurations
+  docs/problems_log.md       7 entries from this layer
+  docs/test_plan.md          section 1: manual steps wait for Enter, then
+                             60 s (owner: Omar Khaled, R5)
+  docs/pin_map.md,
+  docs/hardware_safety.md    safe-start wording (owner: Omar Ashraf, R2)
+  CLAUDE.md                  clock decision, SYS-02 wording
+
+
+3. HOW IT WORKS (one paragraph per module)
+------------------------------------------
+CLK     The CPU runs from the 16 MHz crystal on the LaunchPad (the
+        "MOSC"), not from the internal oscillator, because the internal
+        one can be off by more than 3 % (errata ELEC#05). If the crystal
+        does not start, the chip falls back to the internal 16 MHz
+        oscillator and CLK_u8GetSysClkSource() reports it. The ADC gets
+        its own 16 MHz clock from the internal oscillator ("PIOSC"),
+        because the ADC does not work when the CPU and the ADC share
+        one oscillator (errata ADC#08). SYSCLK_HZ stays 16 MHz.
+
+GPIO    One function per pin setting. Pins are read and written through
+        the chip's "masked" data address, so changing one pin never
+        disturbs another and is safe even from an interrupt. GPIO
+        refuses to touch the pins we must never use (PC0-PC3 = debugger,
+        PB6/PB7/PD0/PD1 = joined on the board, PD7/PF0 = locked).
+        GPIO_voidInitOutputPin() makes an output whose very first level
+        is the one asked for (needed for the relays, see section 6).
+
+UART    Two channels: UART0 (115200 baud, the PC terminal over USB) and
+        UART1 (9600 baud, the HC-05). Each channel has a receive ring
+        and a transmit ring. The UART interrupt moves bytes between the
+        hardware and the rings; the main loop only reads and writes the
+        rings, so sending never waits. A string that does not fit in
+        the transmit ring is refused whole (never cut in half).
+
+ADC     ADC0, sequencer 3, one input: AIN0 = PE3. Each result is the
+        average of 16 samples done by the hardware. Non-blocking: one
+        call starts a conversion, a later call collects the result
+        (about 16 us later). A new conversion is never started before
+        the last one was collected (errata ADC#01).
+
+SYSTICK The 1 ms tick. Its interrupt only adds 1 to a counter;
+        SYSTICK_u32GetTick() reads it. All timing above is built on it.
+
+NVIC    Turns one interrupt line on, and turns all interrupts off/on.
+        The only file allowed to use compiler intrinsics.
+
+RINGBUF A FIFO of bytes for one writer and one reader (e.g. interrupt
+        and main loop), safe without disabling interrupts: each side
+        only moves its own index, and the data is written first.
+
+Order in main (also for later): interrupts off, CLK first, then the
+drivers, then interrupts on. Interrupts are ON after reset on this chip,
+so turning them off first prevents a handler running too early.
+
+
+4. DECISIONS MADE IN THIS LAYER (architecture.md section 9)
+-----------------------------------------------------------
+21  UART transmit start: the "TX FIFO has room" interrupt only fires
+    when the FIFO level passes a threshold, so an idle UART never
+    raises it. After queuing, the driver marks its own interrupt as
+    pending in the NVIC; the handler then fills the FIFO.
+22  Crystal failure: the chip's clock monitor is on; on failure the
+    board keeps running on the internal oscillator instead of stopping.
+23  GPIO refuses the reserved pins (list in section 3).
+24  The PLL stays powered for the ADC (section 6, problem 1).
+25  Safe-start order for outputs: GPIO_voidInitOutputPin (section 6,
+    problem 2).
+The draft APIs of Phase 1 got a few additions (for example
+GPIO_voidInitOutputPin, UART_u8GetTxFree, status codes for UART and
+ADC). architecture.md section 4.1 now lists the real APIs.
+
+
+5. BENCH TEST RESULTS
+---------------------
+Program test_mcal (configuration "test_mcal"), LaunchPad only, three
+jumper wires, no other parts. It prints one [PASS]/[FAIL] line per
+check on the PC terminal (COM9, 115200), and waits for Enter before
+each step that needs a wire moved.
+
+Final run (2026-11-24): SUMMARY 17 passed, 0 failed, LED solid green.
+  T-MCAL-01 CLK      crystal selected as system clock
+  T-MCAL-02 SYSTICK  410 bytes at 115200 baud took 35 ms (expected
+                     32..37); tick=0..10 printed once per second
+  T-MCAL-03 GPIO     red, blue, green LED driven and read back
+  T-MCAL-04 GPIO     PA2 -> PA4 wire: low and high; PA2 as input does
+                     not drive; InitOutputPin drives its level at once
+  T-MCAL-05 GPIO     PA4 pull-up: 1 when open, 0 when touched to GND
+  T-MCAL-06 UART0    echo of "ok" typed in the terminal
+  T-MCAL-07 UART1    PB1 -> PB0 loopback: 100 of 100 bytes, 0 wrong,
+                     107 ms; the send call took 0 ms and the main loop
+                     ran about 3770 times during the transfer
+  T-MCAL-08 ADC      PE3 on GND: 0 counts; PE3 on 3.3V: 4095 counts
+  T-MCAL-09 ADC      1000 conversions in a row, all 4095
+  T-MCAL-10 NVIC     with interrupts off nothing moves (tick frozen,
+                     no UART1 byte); after enable 4 of 4 bytes in 7 ms
+  T-MCAL-11 build    test_mcal and app: 0 errors, 0 warnings
+
+The first run gave 13 passed, 4 failed (ADC x3, safe start x1). The
+next section explains those failures.
+
+Memory (IAR map files): test_mcal 8.0 KB code + 3.1 KB constants in
+flash (of 256 KB), 2.7 KB RAM (of 32 KB; 2 KB of it is the stack).
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED (details: problems_log.md)
+------------------------------------------------------------------
+Problem 1 - the ADC never finished a conversion.
+  What we saw: T-MCAL-08 and 09 failed with "no conversion result".
+  How we found the cause: instead of guessing, a small separate program
+  (test_mains/diag_adc.c, configuration "diag_adc") tried five ways of
+  clocking the ADC and printed the chip registers for each. Result: the
+  ADC converts only while the PLL is powered.
+  What the PLL is: a circuit that multiplies the 16 MHz crystal up to
+  400 MHz, which is then divided down (for example to 80 MHz for a fast
+  CPU, or to 16 MHz for the ADC). We do not use it for the CPU.
+  Why it failed: the datasheet section we followed (13.3.2.6) says to
+  power the PLL down after choosing the internal oscillator for the
+  ADC. On our chip the ADC then has no working clock: it starts a
+  conversion and stays "busy" forever, so badly that even resetting
+  the ADC never completes. Another section (13.4.1) says the PLL must
+  be enabled for the ADC; the board agrees with that one. TI does not
+  explain why; the most likely reason is that the ADC clock path still
+  needs part of the PLL to be powered.
+  Fix: the PLL is powered up when the ADC starts and stays on. It still
+  never clocks the CPU, so baud rates and the tick are unchanged; the
+  only cost is a little extra current (decision 24).
+
+Problem 2 - safe start of the relays (requirement SYS-02).
+  The plan was: while the relay pin is still an input, write "OFF" into
+  it, then make it an output, so it starts at OFF.
+  What we saw: T-MCAL-04 showed that the chip throws away a level
+  written while the pin is an input. The pin then drives whatever it
+  held before - after a reset that is low, which for an active-low
+  relay module means ON: the relay could pulse at every boot.
+  Fix: GPIO_voidInitOutputPin() does it in an order that works on this
+  chip: (1) switch the pin's digital part off, so it drives nothing,
+  (2) make it an output, (3) write the level - now it is kept,
+  (4) switch the digital part on: the first level it drives is the one
+  asked for. T-MCAL-04 proves it (decision 25). The relay driver in HAL
+  must use this function.
+
+Smaller problems, all in problems_log.md:
+  - The UART "TX ready" interrupt does not start a transmission by
+    itself (decision 21).
+  - The crystal's failure flag cannot be cleared by software, so the
+    clock monitor is switched on only after the crystal has started.
+  - Errata SYSCTL#03 (a crystal that stops after starting is not
+    detected) was missing from CLAUDE.md; recorded, not handled (it
+    would need a watchdog, which the brief does not ask for).
+  - A datasheet note on switching to the crystal (MOSCDIS) contradicts
+    the register description; CLK follows the description, and
+    T-MCAL-01 confirms it works.
+  - Interrupts are on right after reset; main turns them off first.
+
+Test-program fixes (the test, not the drivers, was wrong):
+  - The manual steps were too fast to follow: each step now waits for
+    Enter, then allows 60 s (test_plan.md section 1).
+  - The safe-start check first read the pin a few CPU cycles after the
+    change; it now also reads 2 ms later, which showed the real cause.
+
+Tool tips (IAR, not in problems_log.md):
+  - IAR can freeze on "Stop Debugging". Flashing with
+    Project -> Download -> Download active application, then pressing
+    RESET on the board, avoids the debug session altogether. The option
+    "Leave target running" (Options -> Debugger -> TI Stellaris) is
+    meant to avoid the freeze too; not yet confirmed on our PC.
+  - PuTTY (serial, COM9, 115200) is used as the terminal.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+  - Clock (decision 7, CLAUDE.md section 11 item 7): "PLL off" became
+    "PLL bypassed but kept powered for the ADC" (problem 1).
+  - Safe start (SYS-02, CLAUDE.md section 6): "write the level before
+    making the pin an output" became "set the level while the pin is
+    undriven, then let it drive" (problem 2).
+  - The test rule "20 s timeout" became "wait for Enter, then 60 s".
+Phase 1's summary is not rewritten; this file records the changes.
+
+
+8. WHAT THE HAL LAYER STARTS FROM
+--------------------------------
+HAL (owner Omar Ashraf, R2) calls only these MCAL functions; HAL code
+never includes the register header. Pins and polarities go in each HAL
+module's _cfg.h.
+
+  RELAY   GPIO_voidInitPort(GPIO_PORTA), then
+          GPIO_voidInitOutputPin(PA2 / PA3, OFF level) - this is SYS-02;
+          GPIO_voidSetPinValue() to switch. Polarity: RELAY_cfg.h,
+          active-low until the module is tested. If a module does not
+          release at 3.3 V, GPIO_voidSetPinOpenDrain() is ready
+          (decision 20).
+  DOORSW  PA4: GPIO_voidSetPinDirection(INPUT) and
+          GPIO_voidSetPinPullUp(ENABLE); read with GPIO_u8GetPinValue()
+          every 10 ms; the debounce lives in DOORSW.
+  LM35    ADC_voidInit() once (it also sets the ADC clock), then
+          ADC_voidStartConversion() / ADC_u8GetResult() every 100 ms.
+          temp_x10 = adc * 3300 / 4096. PE3 is already set up by ADC.
+  LED     PF1/PF2/PF3 with GPIO_voidInitOutputPin(..., GPIO_LOW).
+  BT      UART_voidInit(UART_CH1); UART_u8ReceiveByte() to read;
+          UART_u8SendString() returns UART_BUSY if the line does not
+          fit - BT adds the '\n' and sends the whole line or nothing.
+
+Open points the HAL bench (Stages 2 and 3, test_plan.md section 4)
+must settle on the real parts:
+  - relay polarity and whether 3.3 V can drive the module (T-HAL-02);
+  - no relay click at reset or power-up (T-HAL-01, checks SYS-02);
+  - door polarity with the real magnet (T-HAL-03);
+  - HC-05 TXD idle voltage <= 3.6 V before it touches PB0 (T-HAL-10);
+  - HC-05 still at its factory 9600 baud (marked ASSUMPTION in
+    UART_cfg.h; T-HAL-08).
+The ADC already works on the board, so the LM35 only adds the sensor.
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - The real driver APIs   : docs/architecture.md section 4.1
+  - Why each choice        : docs/architecture.md section 9 (21-25)
+  - Every problem in detail: docs/problems_log.md
+  - The test steps         : docs/test_plan.md section 2 (MCAL) and
+                             section 4 (HAL, next)
+  - Building and flashing  : docs/toolchain.md
+  - The driver code        : firmware/lib/MCAL/<MOD>/ - each .c file
+                             starts with the datasheet sections used
+  - The previous phase     : docs/phase_summaries/phase1_design.txt
