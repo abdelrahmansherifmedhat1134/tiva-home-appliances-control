@@ -5488,6 +5488,21 @@
                     <configuration>diag_adc</configuration>
                 </excluded>
             </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LM35\LM35.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LM35\LM35_cfg.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LM35\LM35.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                    <configuration>test_mcal</configuration>
+                    <configuration>diag_adc</configuration>
+                </excluded>
+            </file>
         </group>
     </group>
 </project>
