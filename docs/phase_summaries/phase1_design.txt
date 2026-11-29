@@ -1,0 +1,186 @@
+PHASE 1 SUMMARY - DESIGN
+========================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Abdelrahman Sherif Medhat
+Phase   : 1 - Design (documents only, no firmware)
+Result  : approved and merged into main (pull request #3)
+Reader  : any team member who did not work on this phase. After reading
+          this file you should know what was decided, why, and where to
+          look for the details.
+
+
+1. WHAT THIS PHASE WAS FOR
+--------------------------
+Before any firmware is written, the whole system is designed on paper and
+approved by the team. Writing code first and designing later is how
+projects end up with drivers that fight each other. In Phase 1 we wrote
+six documents in docs/ and fixed every open question that the course
+brief leaves to the team. Firmware (Phase 2) starts only from this design.
+
+The design rests on three sources, in this order of trust:
+  1. the course brief (docs/course_brief_home_appliances_control.pdf):
+     pins and Bluetooth messages are fixed by it, because one test rig
+     checks every team;
+  2. TI's documents for our exact board: the board user's guide SPMU296,
+     the TM4C123GH6PM datasheet SPMS376E and the silicon errata SPMZ849F;
+  3. our own decisions, written down with their reasons.
+
+
+2. THE DOCUMENTS (what each one is, and who owns it)
+----------------------------------------------------
+docs/architecture.md   (owner: Abdelrahman, R1)
+    How the firmware is built: four layers, every module and its job,
+    the clock, the timing model, the state machines, who owns which
+    data, the memory budget, and the table of all design decisions.
+
+docs/pin_map.md        (owner: Omar Ashraf, R2)
+    Every wire: which chip pin, which pin on the LaunchPad headers, how
+    each pin is configured, voltage limits, power wiring, mains wiring.
+
+docs/uart_protocol.md  (owner: Zeyad Osama, R3)
+    The Bluetooth messages between the phone and the board, exactly:
+    formats, what the board accepts and ignores, timing, buffers,
+    example sessions, and the rules the Android app must follow.
+    This is the "frozen interface" that lets the app work start now.
+
+docs/test_plan.md      (owner: Omar Khaled, R5)
+    Numbered bench tests for every layer (T-MCAL, T-HAL, T-SRV, T-APP),
+    the final acceptance test with the phone (AT-01..AT-12, also the
+    order of the demo video), and a table linking every requirement to
+    the modules that implement it and the steps that prove it.
+
+docs/hardware_safety.md (owner: Omar Ashraf, R2)
+    Mains (220 V) rules and the four bring-up stages: board only ->
+    low-voltage parts -> relays with a low-voltage load -> mains.
+
+docs/ownership.md      (owner: Abdelrahman, R1)
+    The team roles (R1-R5), what each person owns, and the shared work.
+    Also used for report/sections/contributions.md.
+
+
+3. THE FIRMWARE DESIGN IN ONE PAGE
+----------------------------------
+Layers (each layer only calls the one directly below it):
+
+    APP      main.c, APPLIANCE (lamp+plug), DOOR, CLIMATE (temperature,
+             limit, alarm), PROTO (everything sent/received on Bluetooth)
+    SERVICE  SCHED (task timing), CMD (lines -> commands), MAVG (moving
+             average), FMT (numbers -> text). No hardware access at all.
+    HAL      RELAY, DOORSW (debounced door switch), LM35, LED, BT (HC-05)
+             -> these hide the pins and chips from the layers above.
+    MCAL     CLK, GPIO, UART, ADC, SYSTICK, NVIC -> the only code that
+             touches registers.
+    Common   std_types.h, Bit_math.h, SYS_cfg.h (the one clock define),
+             RINGBUF (byte ring buffer used by the UART driver).
+
+Why layers: a bug can be found in one layer at a time, each layer has
+its own test program, and the APP code never knows a pin number, so a
+wiring change touches one config file only.
+
+Timing (no waiting anywhere after start-up):
+  - SysTick interrupt every 1 ms only counts a tick.
+  - main.c runs a loop that asks the scheduler which task is due:
+      every 10 ms : door switch debounce + Bluetooth input/output
+      every 100 ms: one LM35 sample
+      every 1 s   : average temperature, alarm check, send TEMP:xx.x
+  - Bluetooth bytes are moved by the UART interrupt into/out of ring
+    buffers, so a long message never stops the loop.
+
+State machines (details and tables in architecture.md section 6):
+  - APPLIANCE: each relay OFF/ON; starts OFF at reset (requirement
+    SYS-02 "safe start"). It reports the RELAY state; the manual lamp
+    switch can still light the lamp (relay wired in parallel).
+  - DOORSW: a change is accepted only after 3 equal readings 10 ms apart
+    (30 ms debounce), so contact bounce never sends false messages.
+  - DOOR: sends one DOOR:OPEN / DOOR:CLOSED per real change, none at
+    start-up; up to 4 changes are queued so the phone log misses none.
+  - CLIMATE: average of the last 10 samples (100 ms apart); ALARM:1 when
+    temperature > limit, ALARM:0 when it is back to <= limit; checked
+    every second and immediately when a new limit arrives.
+  - CMD: collects bytes into a line, ignores '\r' and empty lines, and
+    throws away a line that is too long, resynchronising at its '\n'.
+  - PROTO: runs the commands, sends ACK:, answers STATUS?, sends the
+    door, alarm and temperature messages in a fixed order.
+
+
+4. THE BLUETOOTH PROTOCOL (short version of uart_protocol.md)
+-------------------------------------------------------------
+HC-05 on UART1, 9600 baud, 8N1, ASCII lines ending in '\n'.
+
+  phone -> board : LAMP:1 / LAMP:0, PLUG:1 / PLUG:0, LIMIT:<n>, STATUS?
+  board -> phone : TEMP:27.5 every second, DOOR:OPEN / DOOR:CLOSED on
+                   change, ALARM:1 / ALARM:0 on change, ACK:<command>
+
+Points the brief left open and we decided:
+  - STATUS? is answered with 5 lines in this order: LAMP:x, PLUG:x,
+    DOOR:..., TEMP:xx.x, ALARM:x (same formats as usual, no ACK:).
+  - ACK: repeats the received line exactly (ACK:LAMP:1).
+  - Unknown or wrong lines (lamp:1, LAMP:2, LIMIT:abc ...) are ignored
+    with no reply, because the brief has no error message.
+  - The limit starts at 30 C until the phone sends one.
+  - The app logs a DOOR: line only when the door state differs from the
+    last state it knew (the STATUS? reply uses the same DOOR: format).
+
+
+5. THE BOARD FACTS WE CHECKED (and why they matter)
+---------------------------------------------------
+All checked in TI's PDFs, with the section named in the documents:
+  - Header positions of our pins: PB0=J1.3, PB1=J1.4, PE3=J3.9,
+    PA4=J2.8, PA3=J2.9, PA2=J2.10, GND=J2.1/J3.2 (SPMU296 tables 2-3 to
+    2-5). Wiring never depends on memory.
+  - PB0/PB1 (the HC-05 pins) are NOT 5 V tolerant: max 3.6 V (SPMS376E
+    section 10.1, table 24-1). The HC-05 TXD level is measured before it
+    is connected.
+  - The LaunchPad has a 16 MHz crystal (Y2, SPMU296 section 2.2.3).
+    This decided the clock (next point).
+  - Clock: the chip's internal oscillator cannot clock both the CPU and
+    the ADC (errata ADC#08), and it is not accurate enough for the ADC
+    (datasheet table 24-21 asks for 16 MHz within 0.03 %). So the CPU
+    runs from the 16 MHz crystal and the ADC from the internal
+    oscillator. SYSCLK_HZ stays 16 MHz, so nothing else changed.
+  - The external 5 V supply never connects to the LaunchPad 5 V pin;
+    only grounds are joined.
+
+
+6. DECISIONS LIST
+-----------------
+architecture.md section 9 holds every decision with its reason:
+items 1-12 are the questions CLAUDE.md section 11 left open, items 13-20
+were added by this design (for example: RINGBUF in Common, no callbacks
+from interrupts, no alarm hysteresis, a message that does not fit the
+transmit buffer is dropped whole, open-drain relay drive as a fallback).
+
+
+7. TEAM ROLES (decided at the end of this phase)
+------------------------------------------------
+All five members build and test the hardware together; each one is
+responsible for (and named as author of) one area:
+  R1 Abdelrahman Sherif Medhat - architecture, MCAL drivers, integration,
+                                 reviews every pull request
+  R2 Omar Ashraf   - hardware, wiring, safety, HAL drivers
+  R3 Zeyad Osama   - SERVICE + APP firmware, Bluetooth protocol
+  R4 Omar Ahmed    - Android app
+  R5 Omar Khaled   - tests, demo video, report
+
+
+8. WHAT CHANGED LATER (so you are not surprised by the current docs)
+--------------------------------------------------------------------
+The documents are kept up to date, so they now differ from the Phase 1
+version in two places. Both changes came from bench tests in Phase 2
+(MCAL) and are explained in docs/problems_log.md:
+  - The PLL stays powered (but never clocks the CPU): on our board the
+    ADC does not convert with the PLL off (decision 24).
+  - Safe start of the relays: writing the pin level before making the
+    pin an output does not work on this chip, so the pin is set up with
+    its output disabled first (GPIO_voidInitOutputPin, decision 25).
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - The design itself     : docs/architecture.md (sections 1-6)
+  - The messages          : docs/uart_protocol.md
+  - How to wire the board : docs/pin_map.md, then hardware_safety.md
+  - How we test           : docs/test_plan.md
+  - What went wrong so far: docs/problems_log.md
+  - The previous phase    : docs/phase_summaries/ (one file per phase)
