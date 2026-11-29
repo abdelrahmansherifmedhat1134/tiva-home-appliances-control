@@ -65,6 +65,7 @@ Write docs/architecture.md, pin_map.md, uart_protocol.md, test_plan.md, hardware
 as in CLAUDE.md Section 3. Include state machines for every APP module and a traceability
 table (requirement ID -> modules -> bench steps). List every open decision from Section 11
 with your recommendation. Stop for my approval.
+After approval, write docs/phase_summaries/phase1_design.txt (CLAUDE.md Section 3, Phase summary).
 ```
 
 ### Phase 2 — a layer (repeat for MCAL, HAL, SERVICE, APP)
@@ -74,6 +75,8 @@ We are in Phase 2, layer <MCAL | HAL | SERVICE | APP>. Implement the modules of 
 (write -> build -> fix -> short summary), then write test_mains/test_<layer>.c with its IAR build configuration.
 Follow the conventions in Section 4 exactly and the definition of done in Section 15.
 Finish with the exact 3-line instruction (build command, file to flash, what to watch).
+After the bench results are in, write docs/phase_summaries/phase2_<layer>.txt
+(CLAUDE.md Section 3, Phase summary) and put it in the layer's PR.
 Do not start the next layer.
 ```
 
@@ -98,6 +101,7 @@ What to paste: the **whole** serial output (not a screenshot of a part), a photo
 Read CLAUDE.md and all docs. Phase 3: write main.c (init order, interrupts, super-loop only), build the app target,
 update architecture.md and test_plan.md to match the real code, write README.md. Then give me the acceptance
 script: every requirement, in order, with what I do on the phone and what I must see.
+After the acceptance run, write docs/phase_summaries/phase3_integration.txt (CLAUDE.md Section 3, Phase summary).
 ```
 
 ### Pull requests

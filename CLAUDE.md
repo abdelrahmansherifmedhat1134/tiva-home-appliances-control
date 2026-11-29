@@ -85,6 +85,14 @@ Report sections, flowcharts, wiring diagrams, demo-video script, release archive
 - Git: ask before the first commit. After the user agrees: one branch per layer (`mcal`, `hal`, `service`, `app`, `integration`), one commit per finished module, a clear message, then a PR. Never push to `main`. Never commit before the user approved the content. Commits are authored by the team member only; no AI co-author or attribution lines.
 - Authorship: the header of every file names its real author (the team member who owns it, Section 14). Never credit a file to "Claude" or leave a placeholder.
 
+### Phase summary (mandatory, end of every phase and every Phase 2 layer)
+Every team member must be able to understand the whole project, including the parts they did not own. So each phase (and each layer of Phase 2) ends with a plain-text summary, written **before** the phase's final commit/PR and included in it:
+- File: `docs/phase_summaries/phase<N>_<name>.txt` (Phase 2 layers: `phase2_<layer>.txt`, e.g. `phase2_mcal.txt`). Example and template: `docs/phase_summaries/phase1_design.txt`.
+- Reader: a teammate who did not work on this phase. Plain words, no assumed knowledge beyond the course; explain *what* was built or decided, *why*, and *where* to read the details.
+- Header: `Project`, `Author` (owner of the phase's area, Section 14), `Phase`, `Result` (merged PR / bench result), `Reader`. Plain ASCII, lines ≤ 78 characters.
+- Sections, as they apply: purpose of the phase; files added or changed, with their owners; how it works (modules, state machines, timing); decisions made and why; bench test results; problems met and fixes (pointing to `docs/problems_log.md`); what changed in earlier phases' decisions; what the next phase starts from; where to read next.
+- The summary describes the work and its results; the reference docs (`architecture.md` etc.) stay written as final references. Never rewrite an earlier phase's summary: a later change is recorded in the summary of the phase that made it.
+
 ### Test program per layer (mandatory)
 - `src/APP/main.c` is the real application. It stays untouched until Phase 3.
 - Every layer ends with `test_mains/test_<layer>.c` plus its own IAR build configuration. A test exercises **every module of its layer** and reports:
@@ -330,3 +338,4 @@ Rules: a module's header (`.h`) is the contract — change it only by agreement;
 - [ ] `docs/test_plan.md` has the bench steps for the module; the layer's test program covers it; the user ran it on the board and reported the result.
 - [ ] Safety: no mains connected during any layer test.
 - [ ] Docs are written as final reference, not as a work log; authors in file headers are real.
+- [ ] (End of a phase or layer) `docs/phase_summaries/phase<N>_<name>.txt` written (Section 3, *Phase summary*) and part of the phase's PR.
