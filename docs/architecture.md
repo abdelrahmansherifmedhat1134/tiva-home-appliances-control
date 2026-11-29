@@ -282,7 +282,7 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 
 | Configuration | Code (flash) | Read-only data (flash) | Read/write data (RAM) | Notes |
 |---|---|---|---|---|
-| `test_mcal` | 7 696 B | 3 068 B | 2 683 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
+| `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL code. Replaced after the Phase 3 build. |
 
 Planned RAM for the application (to be confirmed by the Phase 3 map file):
