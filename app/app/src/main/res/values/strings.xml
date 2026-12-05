@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Home Control</string>
+
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="status_disconnected">Not connected</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connected">Connected to %1$s</string>
+    <string name="choose_device">Choose the HC-05</string>
+    <string name="pair_title">No paired devices</string>
+    <string name="pair_message">Pair the HC-05 in the phone\'s Bluetooth settings first (PIN is usually 1234), then come back and tap Connect.</string>
+    <string name="pair_open_settings">Open settings</string>
+
+    <string name="lamp">Lamp</string>
+    <string name="plug">Plug</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="state_switching">Switching…</string>
+    <string name="plate_description">%1$s, %2$s. Tap to switch.</string>
+    <string name="lamp_note">Lamp and plug show the relay state. The wall switch can also light the lamp.</string>
+    <string name="door">Door</string>
+    <string name="door_open">Open</string>
+    <string name="door_closed">Closed</string>
+    <string name="temperature">Temperature</string>
+    <string name="celsius">°C</string>
+    <string name="unknown">--</string>
+    <string name="gauge_limit_label">limit %1$d°</string>
+    <string name="gauge_description">Temperature %1$s °C, limit %2$d °C</string>
+
+    <string name="limit">Limit</string>
+    <string name="limit_value">%1$d °C</string>
+    <string name="limit_decrease">Lower the limit by 1 degree</string>
+    <string name="limit_increase">Raise the limit by 1 degree</string>
+    <string name="limit_type_hint">Limit. Tap to type a value.</string>
+    <string name="limit_dialog_title">Temperature limit (°C)</string>
+    <string name="minus_sign">−</string>
+    <string name="plus_sign">+</string>
+    <string name="set_limit">Set limit</string>
+
+    <string name="alarm_banner">Temperature is above the limit</string>
+    <string name="alarm_title">Temperature alert</string>
+    <string name="alarm_message">The temperature is %1$s °C, above your limit of %2$d °C.</string>
+
+    <string name="door_log">Door log</string>
+    <string name="door_log_empty">Door changes appear here with the time they happened.</string>
+    <string name="log_opened">Opened</string>
+    <string name="log_closed">Closed</string>
+
+    <string name="msg_no_bluetooth">This phone has no Bluetooth.</string>
+    <string name="msg_permission_denied">Bluetooth permission is needed to connect.</string>
+    <string name="connect_failed_title">Could not connect</string>
+    <string name="connect_failed_details">Device: %1$s (%2$s)\nPhone: %3$s %4$s, Android %5$s (API %6$d)\n\nMethods tried:\n%7$s</string>
+    <string name="copy">Copy</string>
+    <string name="msg_copied">Copied</string>
+    <string name="msg_connection_lost">Connection lost. Tap Connect to reconnect.</string>
+    <string name="msg_no_reply">No reply from the board.</string>
+    <string name="msg_limit_invalid">Enter a whole number from %1$d to %2$d.</string>
+    <string name="msg_limit_saved_offline">Limit %1$d °C saved. It is sent when you connect.</string>
+    <string name="msg_limit_confirmed">Limit set to %1$d °C.</string>
+    <string name="msg_log_write_failed">Could not save the door log.</string>
+</resources>

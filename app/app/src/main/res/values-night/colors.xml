@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wall-panel palette, dark mode. -->
+<resources>
+    <color name="panel_bg">#FF10171E</color>
+    <color name="plate">#FF18222C</color>
+    <color name="plate_stroke">#FF2A3743</color>
+    <color name="ink">#FFE4EAF0</color>
+    <color name="ink_muted">#FF93A0AC</color>
+    <color name="accent">#FF6FA8D6</color>
+    <color name="on_accent">#FF0D1A24</color>
+
+    <color name="lamp_on_bg">#FF4A3A12</color>
+    <color name="lamp_on_ink">#FFFFD77A</color>
+    <color name="bulb_on">#FFFFC53D</color>
+    <color name="glow_center">#AAFFC53D</color>
+    <color name="glow_edge">#00FFC53D</color>
+
+    <color name="plug_on_bg">#FF123B38</color>
+    <color name="plug_on_ink">#FF8FDCD3</color>
+
+    <color name="alert">#FFFF6B5E</color>
+    <color name="alert_bg">#FF3D1A17</color>
+    <color name="connected">#FF5CC98A</color>
+
+    <color name="gauge_track">#FF26323D</color>
+</resources>

@@ -1,0 +1,58 @@
+# Builds the Android app (app/) on GitHub's servers, runs its unit tests and
+# publishes the APK on the repo's Releases page as "<branch>-latest"
+# (app-latest, app-classic-latest, main-latest), so it can be downloaded and
+# installed straight from a phone.
+name: Android APK
+
+on:
+  push:
+    branches: [app, app-classic, main]
+    paths:
+      - "app/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The Android SDK is preinstalled on GitHub's Ubuntu runners.
+      - name: Build debug APK and run unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Publish APK on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}-latest"
+          cp app/build/outputs/apk/debug/app-debug.apk HomeControl.apk
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" HomeControl.apk \
+            --target "${GITHUB_SHA}" \
+            --prerelease \
+            --title "Home Control app (${GITHUB_REF_NAME} branch, latest build)" \
+            --notes "Built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. Open this page on the phone, tap HomeControl.apk and install it."
+
+      - name: Keep the test report if the build fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/app/build/reports/
+          if-no-files-found: ignore

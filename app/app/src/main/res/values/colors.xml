@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wall-panel palette, light mode. Dark mode: values-night/colors.xml. -->
+<resources>
+    <color name="panel_bg">#FFEEF1F4</color>
+    <color name="plate">#FFFFFFFF</color>
+    <color name="plate_stroke">#FFD3DAE1</color>
+    <color name="ink">#FF1D2A36</color>
+    <color name="ink_muted">#FF64717E</color>
+    <color name="accent">#FF2F6F9F</color>
+    <color name="on_accent">#FFFFFFFF</color>
+
+    <!-- Lamp plate when the relay is on: the one warm element on screen. -->
+    <color name="lamp_on_bg">#FFFFE9AE</color>
+    <color name="lamp_on_ink">#FF7A4F00</color>
+    <color name="bulb_on">#FFE39A0B</color>
+    <color name="glow_center">#FFFFD15C</color>
+    <color name="glow_edge">#00FFD15C</color>
+
+    <color name="plug_on_bg">#FFD3EEEA</color>
+    <color name="plug_on_ink">#FF17635E</color>
+
+    <color name="alert">#FFC2362B</color>
+    <color name="alert_bg">#FFFBE2DE</color>
+    <color name="connected">#FF2E8B57</color>
+
+    <color name="gauge_track">#FFDCE2E8</color>
+</resources>
