@@ -88,7 +88,7 @@ Mains side (Stage 4 only, `hardware_safety.md`):
 |---|---|---|---|
 | `RELAY_ACTIVE_LEVEL` | `RELAY_cfg.h` | low (active-low module) | **Verified** 2026-12-05, T-HAL-02: the module is active-low |
 | `RELAY_DRIVE_OPEN_DRAIN` | `RELAY_cfg.h` | 0 (push-pull) | **Verified** 2026-12-05, T-HAL-02: both relays release cleanly at the 3.3 V high level |
-| `DOORSW_CLOSED_LEVEL` | `DOORSW_cfg.h` | low (magnet near = closed contact) | **Not yet tested**: the magnetic switch is not bought yet (T-HAL-03/04 open) |
+| `DOORSW_CLOSED_LEVEL` | `DOORSW_cfg.h` | low (magnet near = closed contact) | **Not yet tested**: magnetic switch acquired in Stage 2; polarity to be confirmed on the bench (T-HAL-03 / T-APP-05) |
 | `BT_BAUD` | `UART_cfg.h` (`UART1_BAUD`) | 9600 | **Verified** 2026-12-05, T-HAL-08/09: HC-05 at its factory 9600 baud |
 
 Measured HC-05 TXD idle level: about 3.28 V (T-HAL-10, limit 3.6 V), so PB0 is wired directly, without the divider.

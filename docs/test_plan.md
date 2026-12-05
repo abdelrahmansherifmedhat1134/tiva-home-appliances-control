@@ -71,7 +71,7 @@ Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone a
 
 ## 5. APP — `test_app` (Stage 3, low-voltage load, Bluetooth terminal)
 
-`test_app` runs the real APP modules and scheduler; it mirrors every Bluetooth line received and sent on UART0 and runs automatic checks of the alarm logic with fixed temperature values.
+`test_app` runs the real APP modules and scheduler; the replies are observed on the phone's Bluetooth terminal; UART0 shows the steps and the results and runs automatic checks of the alarm logic with fixed temperature values.
 
 | Step | Action (Bluetooth terminal unless stated) | Expected on the Bluetooth terminal | Result |
 |---|---|---|---|
@@ -79,7 +79,7 @@ Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone a
 | T-APP-02 | `LAMP:1`, `LAMP:0`, `PLUG:1`, `PLUG:0` | `ACK:LAMP:1`, … each; relay and load follow | |
 | T-APP-03 | `STATUS?` with lamp on, plug off, door closed | `LAMP:1`, `PLUG:0`, `DOOR:CLOSED`, `TEMP:xx.x`, `ALARM:0` in this order | |
 | T-APP-04 | Watch for 30 s | `TEMP:` once per second (30 ± 1 lines), one decimal | |
-| T-APP-05 | Open and close the door 5 times | 10 `DOOR:` lines alternating, none missing | |
+| T-APP-05 | Open and close the door 5 times (move the magnet away and near the magnetic door switch on PA4) | 10 `DOOR:` lines alternating, none missing | |
 | T-APP-06 | `LIMIT:<room − 2>` | `ACK:LIMIT:<n>` then `ALARM:1` immediately | |
 | T-APP-07 | `LIMIT:<room + 5>` | `ACK:LIMIT:<n>` then `ALARM:0` immediately | |
 | T-APP-08 | `LIMIT:<room + 1>`, warm the LM35 | `ALARM:1` right after the first `TEMP:` above the limit; `ALARM:0` after cooling to ≤ limit | |

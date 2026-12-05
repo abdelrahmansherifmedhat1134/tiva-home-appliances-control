@@ -135,13 +135,13 @@ SERVICE modules are pure C with no hardware access and no standard-library depen
 
 ### 4.4 APP
 
-| Module | Owns | Calls |
-|---|---|---|
-| `APPLIANCE` | lamp and plug relay states | `RELAY` |
-| `DOOR` | last reported door state, door-change event | `DOORSW` |
-| `CLIMATE` | temperature average, limit, alarm state, alarm-change event | `LM35`, `MAVG` |
-| `PROTO` | Bluetooth link: line input, command dispatch, all messages to the phone | `BT`, `CMD`, `FMT`, `APPLIANCE`, `DOOR`, `CLIMATE` |
-| `main.c` | init order, super-loop | every module's init and task functions, `SYSTICK_u32GetTick`, `SCHED`, `NVIC` |
+| Module | Owns | Calls | Main API |
+|---|---|---|---|
+| `APPLIANCE` | lamp and plug relay states | `RELAY` | `APPLIANCE_voidInit()`, `APPLIANCE_voidSetLamp(state)`, `APPLIANCE_voidSetPlug(state)`, `APPLIANCE_u8GetLamp()`, `APPLIANCE_u8GetPlug()` |
+| `DOOR` | last reported door state, door-change event FIFO (`DOOR_EVENT_QUEUE_SIZE` = 4) | `DOORSW` | `DOOR_voidInit()`, `DOOR_voidTask()`, `DOOR_u8GetState()`, `DOOR_u8GetEvent(*state)` |
+| `CLIMATE` | temperature average (`MAVG_WINDOW_SIZE` = 10), limit (`CLIMATE_DEFAULT_LIMIT_C` = 30), alarm state, alarm-change event | `LM35`, `MAVG` | `CLIMATE_voidInit()`, `CLIMATE_voidSampleTask()`, `CLIMATE_voidSecondTask()`, `CLIMATE_voidSetLimit(limitC)`, `CLIMATE_s16GetTempX10()`, `CLIMATE_s16GetLimit()`, `CLIMATE_u8GetAlarm()`, `CLIMATE_u8GetAlarmEvent(*alarm)`, `CLIMATE_u8IsAboveLimit(tempX10, limitC)` |
+| `PROTO` | Bluetooth link: line input, command dispatch, all messages to the phone (`PROTO_LINE_MAX` = 40, `PROTO_MAX_BYTES_PER_PASS` = 64) | `BT`, `LED`, `CMD`, `FMT`, `APPLIANCE`, `DOOR`, `CLIMATE` | `PROTO_voidInit()`, `PROTO_voidTask()`, `PROTO_voidSecondTask()` |
+| `main.c` | init order, super-loop | every module's init and task functions, `SYSTICK_u32GetTick`, `SCHED`, `NVIC` | — |
 
 Only `PROTO` sends on the link; the other APP modules report through get-functions and events that `PROTO` reads (`DOOR_u8GetEvent(*state)`, `CLIMATE_u8GetAlarmEvent(*alarm)`: return 1 once per change).
 
@@ -220,13 +220,13 @@ The state is the **relay** state (LMP-02: the manual switch can light the lamp w
 | CLOSED | OPEN | raise event | OPEN |
 | OPEN | CLOSED | raise event | CLOSED |
 
-Every change raises one event; `PROTO` sends `DOOR:OPEN` / `DOOR:CLOSED` within 10 ms (DOR-02). If two changes happen before `PROTO` reads the event, both messages are sent in order (the event is a small queue of 4 entries, `DOOR_EVENT_QUEUE_SIZE`), so the phone's log misses no opening or closing.
+Every change raises one event; `PROTO` sends `DOOR:OPEN` / `DOOR:CLOSED` within 10 ms (DOR-02). If two changes happen before `PROTO` reads the event, both messages are sent in order (the event is a small queue of 4 entries, `DOOR_EVENT_QUEUE_SIZE`), so the phone's log misses no opening or closing. If the queue is full, the new event is dropped (decision 34).
 
 ### 6.5 `CLIMATE` — average and alarm
 
-Average: every 100 ms one sample enters a window of `CLIMATE_AVG_SAMPLES` (10); every second the average (tenths of °C, truncated) becomes the reported temperature. At init the window is seeded with one blocking reading, so the first `TEMP:` is valid.
+Average: every 100 ms one sample enters a window of `MAVG_WINDOW_SIZE` (10); every second the average (tenths of °C, truncated) becomes the reported temperature. At init the window is seeded with one bounded blocking reading, so the first `TEMP:` is valid; on `LM35_TIMEOUT`, the window starts empty with temperature 0 until samples arrive (decision 36).
 
-Alarm (LIM-02), compared in tenths: `above = (temp_x10 > limit × 10)`.
+Alarm (LIM-02), compared in tenths in `s32` (decision 37): `above = ((s32)temp_x10 > (s32)limit × 10L)`.
 
 | State | Event | Action | Next |
 |---|---|---|---|
@@ -252,16 +252,19 @@ Evaluation runs every second (after the new average) and **at once** when the li
 ### 6.7 `PROTO` — dispatch (each 10 ms)
 
 ```
-while BT has a byte:
+up to PROTO_MAX_BYTES_PER_PASS (64) bytes while BT has a byte:
     if CMD_u8PutChar(byte) == CMD_LINE_READY:
         CMD_voidParse(&cmd)
         LAMP   -> APPLIANCE_voidSetLamp(value);  send "ACK:" + line
         PLUG   -> APPLIANCE_voidSetPlug(value);  send "ACK:" + line
-        LIMIT  -> send "ACK:" + line;  CLIMATE_voidSetLimit(value)   (re-evaluates, may raise an alarm event)
-        STATUS -> send LAMP:x, PLUG:x, DOOR:..., TEMP:xx.x, ALARM:x
+        LIMIT  -> CLIMATE_voidSetLimit(value);   send "ACK:" + line;
+                  if CLIMATE_u8GetAlarmEvent(&alarm): send ALARM:x  (decision 38)
+        STATUS -> set status-pending flag
         INVALID-> nothing
 while DOOR_u8GetEvent(&state):        send DOOR:OPEN | DOOR:CLOSED
 if CLIMATE_u8GetAlarmEvent(&alarm):   send ALARM:x
+if status pending and DOOR_u8GetState() != DOOR_STATE_UNKNOWN:      (decision 35)
+    send LAMP:x, PLUG:x, DOOR:OPEN|CLOSED, TEMP:xx.x, ALARM:x; clear flag
 ```
 
 Every second: send `TEMP:xx.x`. Because the alarm is evaluated in the 1 s task and sent by the next 10 ms task, a `TEMP:` line always comes before the `ALARM:` it caused.
@@ -293,6 +296,7 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
+| `test_app` | 8 111 B | 4 081 B | 2 684 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
 | `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL and HAL code. Replaced after the Phase 3 build. |
 
 Planned RAM for the application (to be confirmed by the Phase 3 map file):
@@ -313,7 +317,7 @@ Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vecto
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–33 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -350,3 +354,9 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–33 are decisions thi
 | 31 | `LIMIT` leading zeros | Leading zeros accepted (`LIMIT:007` = 7, `LIMIT:-0` = 0); `ACK:` echoes the text as received | Consistent with `uart_protocol.md` §2.2 and §3 (1–5 digits). |
 | 32 | `CMD_t` text copy | `CMD_t` carries a copy of the line (`acText`), so `PROTO` can echo it after the buffer is reused | Keeps `CMD`'s internal buffer independent of `PROTO` reply queuing. |
 | 33 | Unparsed ready line | A ready line that was not parsed is dropped when the next byte arrives | Prevents stale data from corrupting the next line if `CMD_voidParse` is skipped. |
+| 34 | Door event queue full | Drop the new event | Cannot happen in practice: debounce needs 30 ms while `PROTO` empties the queue every 10 ms. |
+| 35 | `STATUS?` during unknown door | Reply waits until `DOOR_u8GetState() != DOOR_STATE_UNKNOWN` | Avoids dropping `STATUS?` or sending an invalid door state during the first 30 ms after reset. |
+| 36 | LM35 start-up timeout | Start with an empty `MAVG` window and temperature `0` | First 1 s average uses whatever samples arrive by then; nothing blocks. |
+| 37 | Alarm limit compare width | Compare in `s32`: `(s32)temp_x10 > (s32)limit × 10L` | `limit × 10` overflows `s16` for `\|limit\| > 3276`. |
+| 38 | `ALARM:` after `LIMIT:` | Send `ALARM:` right after `ACK:LIMIT:` in the same 10 ms pass | Matches `uart_protocol.md` §5 without waiting for the end of the pass. |
+| 39 | `test_app` link observation | Replies are observed on the phone terminal; `test_app` does not mirror Bluetooth on UART0 | Avoids adding a debug hook into `PROTO`. |

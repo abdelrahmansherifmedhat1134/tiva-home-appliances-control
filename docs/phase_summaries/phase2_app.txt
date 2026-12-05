@@ -1,0 +1,210 @@
+PHASE 2 SUMMARY - APP LAYER
+===========================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Zeyad Osama
+Phase   : 2 - Implementation, layer 4 of 4: APP (application logic)
+Result  : pull request "APP layer: APPLIANCE, DOOR, CLIMATE, PROTO and
+          test_app"; bench test test_app on the real board (2026-12-05):
+          SUMMARY: 15 passed, 0 failed, 0 skipped
+Reader  : any team member who did not work on this layer. After reading
+          this file you should know what each APP module does, what the
+          bench showed, what decisions were added, and what Phase 3
+          integration starts from.
+
+
+1. WHAT THIS LAYER WAS FOR
+--------------------------
+APP sits at the top of the firmware stack above SERVICE and HAL. It holds
+all application behaviour: owning the commanded lamp/plug states, turning
+debounced door readings into change events, averaging temperature and
+evaluating the alarm threshold, and driving the Bluetooth ASCII protocol.
+
+Rules this layer follows:
+  - APP calls only HAL and SERVICE (plus std_types.h). It never includes
+    MCAL headers or tm4c123gh6pm.h, and touches no pins, ports or
+    registers.
+  - Only PROTO transmits on the Bluetooth link; other modules expose
+    getters and one-shot event functions.
+  - No standard library, no float/double, no malloc, and no blocking wait
+    after init (only LM35_u8ReadBlocking runs once inside CLIMATE_voidInit).
+  - src/APP/main.c stays unchanged until Phase 3 integration.
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Zeyad Osama (R3) unless stated otherwise. Each APP module is a
+folder firmware/src/APP/<MOD>/ with <MOD>.c, <MOD>.h and <MOD>_cfg.h.
+
+  src/APP/APPLIANCE/         lamp and plug relay state over RELAY
+                             (LMP-01, PLG-01, LMP-02, SYS-02)
+  src/APP/DOOR/              door state and 4-entry change FIFO over
+                             DOORSW (DOR-02)
+  src/APP/CLIMATE/           10-sample average, limit and alarm events
+                             over LM35 and MAVG (TMP-02, LIM-01, LIM-02)
+  src/APP/PROTO/             Bluetooth command dispatch, ACK, STATUS?
+                             and 1 s reports (COM-02..04, TMP-02,
+                             DOR-02, LIM-02)
+  test_mains/test_app.c      bench test T-APP-01..12
+  home_ctrl.ewp / .ewd       configuration test_app; APP files built in
+                             app and test_app (owner: R1 / R3)
+  compile_flags.txt          APP include paths for clangd
+  docs/architecture.md       real APP APIs (4.4), state machines (6.4,
+                             6.5, 6.7), test_app memory (8), decisions
+                             34-39 (9) (owner: R1)
+  docs/toolchain.md          test_app row in section 2 table (owner: R1)
+  docs/test_plan.md          T-APP intro and T-APP-05 updated (owner: R5)
+  hardware/components.md     magnetic door switch marked have (owner: R2)
+  docs/pin_map.md            Stage 2 magnetic switch status (owner: R2)
+  docs/hardware_safety.md    Stage 2 magnetic switch status (owner: R2)
+
+No Common, MCAL, HAL or SERVICE file was changed, and src/APP/main.c
+was left untouched.
+
+
+3. HOW IT WORKS (one paragraph per module)
+------------------------------------------
+APPLIANCE  Owns the commanded lamp and plug states (both start OFF at
+           APPLIANCE_voidInit, after RELAY_voidInit). Setters normalise
+           any non-ON input to OFF, store the state, and call RELAY_voidSet.
+           Getters return the commanded relay state (LMP-02).
+
+DOOR       DOOR_voidTask runs every 10 ms, calls DOORSW_voidUpdate and
+           maps DOORSW_OPEN/CLOSED/UNKNOWN to DOOR_STATE_*. Leaving UNKNOWN
+           at start-up updates the state without queuing an event
+           (decision 15). OPEN <-> CLOSED transitions push the new state
+           into a 4-byte FIFO (DOOR_EVENT_QUEUE_SIZE); if full, the new
+           event is dropped (decision 34). PROTO pops events with
+           DOOR_u8GetEvent.
+
+CLIMATE    CLIMATE_voidInit clears the MAVG window, sets the default limit
+           to CLIMATE_DEFAULT_LIMIT_C (30 C) with alarm OFF, and seeds the
+           full window from one bounded LM35_u8ReadBlocking call (on
+           LM35_TIMEOUT the window starts empty with temp 0, decision 36),
+           then starts the first sample without evaluating the alarm yet
+           (decision 16). Every 100 ms CLIMATE_voidSampleTask collects a
+           ready sample into MAVG and starts the next. Every 1 s
+           CLIMATE_voidSecondTask updates the average and evaluates
+           (s32)temp_x10 > (s32)limit * 10L (decision 37).
+           CLIMATE_voidSetLimit stores the new limit and re-evaluates
+           at once (LIM-02). CLIMATE_u8GetAlarmEvent returns 1 once per
+           alarm change.
+
+PROTO      PROTO_voidTask runs every 10 ms: (1) drains up to 64 RX bytes
+           via BT_u8ReadByte into CMD_u8PutChar, parses and dispatches
+           each completed line immediately (LAMP/PLUG switch relay then
+           send ACK:, LIMIT sets limit, sends ACK: then ALARM: if changed
+           per decision 38, STATUS? sets status-pending, INVALID is
+           ignored); (2) sends queued DOOR: events; (3) sends any pending
+           ALARM: event; (4) sends the 5-line STATUS? reply once
+           DOOR_u8GetState() != DOOR_STATE_UNKNOWN (decision 35). Every 1 s
+           PROTO_voidSecondTask sends TEMP:<t> via FMT and toggles
+           LED_BLUE as the heartbeat.
+
+
+4. DECISIONS MADE IN THIS LAYER (architecture.md section 9)
+-----------------------------------------------------------
+34  Door event queue full: drop the new event (debounce takes 30 ms while
+    PROTO drains every 10 ms).
+35  STATUS? during unknown door: reply waits until DOOR_u8GetState() !=
+    DOOR_STATE_UNKNOWN instead of being dropped or sending an invalid state.
+36  LM35 start-up timeout: start with an empty MAVG window and temp 0 so
+    nothing blocks.
+37  Alarm limit compare width: compute in s32 so limit * 10 does not
+    overflow s16 when |limit| > 3276.
+38  ALARM: after LIMIT:: emit ALARM: right after ACK:LIMIT: in the same
+    10 ms pass.
+39  test_app link observation: replies are observed on the phone terminal;
+    test_app does not mirror Bluetooth traffic on UART0.
+
+
+5. BENCH TEST RESULTS
+---------------------
+Program test_app (configuration "test_app"), Stage 3 hardware (LaunchPad,
+external 5 V supply with common GND, HC-05 on PB0/PB1, LM35 with its
+280 ohm + 2.65 uF filter on PE3, 2-channel relay module on PA2/PA3 with
+LED + 330R loads, and the magnetic door switch on PA4). No mains.
+
+Result 2026-12-05 (UART0 COM9 115200 + phone Bluetooth terminal 9600):
+  T-APP-11 (auto) 5/5   threshold at 30 C, s32 extremes, alarm event on
+                        change only, APPLIANCE init/SetLamp, DOOR init
+  T-APP-01..10    10/10 safe start + 1 s TEMP:, LAMP/PLUG ACK & relays,
+                        STATUS? 5-line reply, 30 s TEMP: cadence, 10
+                        alternating DOOR: lines from magnetic switch,
+                        LIMIT below/above room temp, LM35 warm/cool alarm,
+                        invalid + 40-char resync, CR+LF line ending
+  T-APP-12 (info)       all 9 IAR configurations built with 0 errors,
+                        0 warnings
+  SUMMARY: 15 passed, 0 failed, 0 skipped
+
+Memory (IAR map file): test_app 8 111 B code + 4 081 B constants in
+flash (of 256 KB), 2 684 B RAM (of 32 KB; 2 048 B stack).
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED (details: problems_log.md)
+------------------------------------------------------------------
+None. All APP modules and all 9 IAR configurations built with 0 errors
+and 0 warnings, and the bench run passed all 15 checks; nothing was added
+to docs/problems_log.md.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+  - test_plan.md section 5 previously stated test_app mirrors Bluetooth
+    lines on UART0; updated to match decision 39 (phone terminal shows
+    replies, UART0 shows test steps and results).
+  - The magnetic door switch arrived during Stage 2 and was wired to PA4
+    for test_app; components.md, pin_map.md, hardware_safety.md and
+    test_plan.md T-APP-05 were updated accordingly.
+  - Note on T-APP-11(b): CLIMATE_u8IsAboveLimit(-32768, -3277) returns 1
+    because -32768 > -32770 in s32 (overflowed s16 would give 0).
+
+
+8. WHAT PHASE 3 (INTEGRATION) STARTS FROM
+-----------------------------------------
+Phase 3 (owner Abdelrahman Sherif Medhat, R1) replaces the placeholder
+src/APP/main.c with the exact init order and super-loop proven in
+test_app.c (without TA_voidAutoChecks / TA_voidRun):
+
+  Init order:
+    NVIC_voidDisableGlobal();
+    CLK_voidInit();
+    RELAY_voidInit();        /* REQ SYS-02: first after clock */
+    LED_voidInit();
+    DOORSW_voidInit();
+    LM35_voidInit();
+    BT_voidInit();
+    APPLIANCE_voidInit();
+    DOOR_voidInit();
+    CLIMATE_voidInit();      /* bounded blocking LM35 seed */
+    PROTO_voidInit();
+    SYSTICK_voidInit();
+    SCHED_voidInit(SYSTICK_u32GetTick());
+    NVIC_voidEnableGlobal();
+
+  Super-loop:
+    now = SYSTICK_u32GetTick();
+    if (SCHED_u8IsDue(SCHED_TASK_10MS, now) == SCHED_DUE)
+        { DOOR_voidTask(); PROTO_voidTask(); }
+    if (SCHED_u8IsDue(SCHED_TASK_100MS, now) == SCHED_DUE)
+        { CLIMATE_voidSampleTask(); }
+    if (SCHED_u8IsDue(SCHED_TASK_1S, now) == SCHED_DUE)
+        { CLIMATE_voidSecondTask(); PROTO_voidSecondTask(); }
+
+Open item from Phase 2 HAL: T-HAL-03/04 (dedicated HAL door-switch and
+bounce checks in test_hal) was still marked open in phase2_hal.txt when
+the magnetic switch had not arrived yet; the switch arrived in Stage 2
+and passed T-APP-03 (DOOR:CLOSED with magnet near) and T-APP-05 (10
+alternating DOOR: lines). Record T-HAL-03/04 results in test_plan.md if
+run standalone, then proceed to Stage 4 mains checks and AT-01..12.
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - APP APIs and decisions 34-39 : docs/architecture.md sections 4.4,
+                                   6.4, 6.5, 6.7, 8 and 9
+  - Protocol specification       : docs/uart_protocol.md
+  - Test steps                   : docs/test_plan.md sections 5 and 6
+  - APP source code              : firmware/src/APP/<MOD>/
+  - Bench test                   : firmware/test_mains/test_app.c
+  - Previous layer               : docs/phase_summaries/phase2_service.txt

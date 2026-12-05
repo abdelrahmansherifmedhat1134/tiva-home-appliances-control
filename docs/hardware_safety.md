@@ -73,5 +73,5 @@ Recorded results (Stages 2 and 3, `test_hal`, 2026-12-05):
 | Safe start | No click and no relay LED through 5 resets and 3 power-ups, T-HAL-01 (SYS-02) |
 | HC-05 TXD idle level | About 3.28 V (limit 3.6 V); PB0 wired directly, no divider, T-HAL-10 |
 | LM35 | Unstable output without a filter (40–45 °C, dropouts to 0); stable with the §5 filter: 19–23 °C indoors, spread 4–15 counts (`problems_log.md` 2026-12-05) |
-| Door polarity | **Not tested yet**: the magnetic switch is not bought. T-HAL-03/04 are run when it arrives |
+| Door polarity | **Not tested yet**: magnetic switch acquired in Stage 2; polarity to be confirmed on the bench (T-HAL-03/04 or T-APP-05) |
 | Mains checks | None yet (Stage 4) |
