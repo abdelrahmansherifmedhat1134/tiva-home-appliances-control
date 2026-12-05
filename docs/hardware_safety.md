@@ -2,7 +2,7 @@
 
 Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Omar Ashraf
-Status: design baseline. Every safety-relevant observation goes into `problems_log.md`.
+Status: final (Stage 4 acceptance complete, 2026-12-05). Every safety-relevant observation goes into `problems_log.md`.
 
 References: [UG] TI SPMU296; [DS] TI SPMS376E; [ER] TI SPMZ849F (silicon errata, revisions 6 and 7). Pins and header positions: `pin_map.md`.
 
@@ -64,14 +64,14 @@ Relay modules differ; most 2-channel 5 V modules are **active-low** (input LOW =
 
 Relay polarity and drive result, HC-05 TXD level, door polarity, any noise on the LM35 reading and the fix, any unexpected reset or relay click at power-up, and every mains check done before Stage 4.
 
-Recorded results (Stages 2 and 3, `test_hal`, 2026-12-05):
+Recorded results (Stages 2–4, `test_hal` and Stage 4 acceptance, 2026-12-05):
 
 | Item | Result |
 |---|---|
 | Relay polarity | Active-low (`RELAY_ACTIVE_LEVEL GPIO_LOW`), T-HAL-02 |
 | Relay drive | Push-pull; clean release at the 3.3 V high level, no open-drain or transistor needed, T-HAL-02 |
-| Safe start | No click and no relay LED through 5 resets and 3 power-ups, T-HAL-01 (SYS-02) |
+| Safe start | No click and no relay LED through 5 resets and 3 power-ups, T-HAL-01 (SYS-02); confirmed under mains load on reset in AT-11 |
 | HC-05 TXD idle level | About 3.28 V (limit 3.6 V); PB0 wired directly, no divider, T-HAL-10 |
 | LM35 | Unstable output without a filter (40–45 °C, dropouts to 0); stable with the §5 filter: 19–23 °C indoors, spread 4–15 counts (`problems_log.md` 2026-12-05) |
-| Door polarity | **Not tested yet**: magnetic switch acquired in Stage 2; polarity to be confirmed on the bench (T-HAL-03/04 or T-APP-05) |
-| Mains checks | None yet (Stage 4) |
+| Door polarity | Confirmed magnet near = CLOSED (`DOORSW_CLOSED_LEVEL GPIO_LOW`); 30 ms debounce verified in T-HAL-03/04, T-APP-05, and AT-05 (2026-12-05) |
+| Mains checks | Stage 4 passed (`AT-01..AT-12`, 2026-12-05): parallel manual switch + lamp relay verified (`AT-03`), series live plug relay with no socket voltage at OFF verified (`AT-04`), safe-start OFF after reset (`AT-11`), 10-minute stability run (`AT-12`) |

@@ -1,0 +1,173 @@
+PHASE 3 SUMMARY - INTEGRATION
+=============================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Abdelrahman Sherif Medhat
+Phase   : 3 - Integration (main.c, full system build, README, Stage 4)
+Result  : pull request "Phase 3 Integration: main.c, README.md and Stage 4
+          acceptance"; all 9 IAR builds 0 errors / 0 warnings; T-HAL-03/04
+          and Stage 4 acceptance AT-01..AT-12 passed (2026-12-05)
+Reader  : any team member who did not work on this phase. After reading
+          this file you should know how the integrated firmware starts and
+          runs, what the app build uses in flash and RAM, what Stage 4
+          verified, and what Phase 4 deliverables start from.
+
+
+1. WHAT THIS PHASE WAS FOR
+--------------------------
+Phase 3 brings together MCAL, HAL, SERVICE and APP into the final
+application entry point (firmware/src/APP/main.c), documents the whole
+project in README.md, updates the architecture and toolchain docs to final
+status, and verifies the complete prototype with the Android app under
+220 V mains load (Stage 4, AT-01..AT-12).
+
+Rules this phase follows:
+  - Only firmware/src/APP/main.c is modified in firmware/. No MCAL, HAL,
+    SERVICE, Common, APP module, test_mains/* or app/* file is touched.
+  - main.c contains only safe-start init, global interrupt enable, and
+    the cooperative super-loop dispatching SCHED tasks. No business logic,
+    no UART0 debug init, no blocking wait after init, no stdio/float.
+  - Mains wiring is inspected before power-up and tested only in Stage 4.
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Abdelrahman Sherif Medhat (R1) unless stated otherwise.
+
+  firmware/src/APP/main.c   final init sequence and cooperative super-loop
+  README.md                 project overview, pin map, build/flash, Android
+                            app setup, team table and doc index
+  docs/architecture.md      status marked final, section 6.1 init call
+                            verified, section 8 replaced with real app map
+                            flash/RAM figures
+  docs/toolchain.md         status updated to final
+  docs/test_plan.md         T-HAL-03/04 and AT-01..AT-12 results recorded,
+                            status set to acceptance complete (owner: R5)
+  docs/hardware_safety.md   Stage 4 mains and door polarity results in
+                            section 6, status marked final (owner: R2)
+  docs/phase_summaries/phase3_integration.txt   this summary
+
+
+3. HOW IT WORKS
+---------------
+Startup in main.c follows the safe-start order (REQ-SYS-02):
+  1. NVIC_voidDisableGlobal() prevents any IRQ during init (PRIMASK = 0
+     at reset).
+  2. CLK_voidInit() switches the system clock to the 16 MHz MOSC crystal.
+  3. RELAY_voidInit() runs immediately after the clock so PA2 (lamp) and
+     PA3 (plug) drive OFF from their first driven edge.
+  4. Remaining HAL drivers initialise: LED, DOORSW, LM35 (ADC0 with
+     PIOSC clock), BT (UART1 at 9600 8N1).
+  5. APP modules initialise: APPLIANCE (both OFF), DOOR, CLIMATE (seeds
+     the 10-sample MAVG window via one bounded LM35_u8ReadBlocking call),
+     PROTO.
+  6. SYSTICK_voidInit() starts the 1 ms tick, SCHED_voidInit passes the
+     starting tick (SYSTICK_u32GetTick()), and NVIC_voidEnableGlobal()
+     enables SysTick and UART1 interrupts.
+
+Super-loop (REQ-SYS-03):
+  - Every pass reads Local_u32Now = SYSTICK_u32GetTick().
+  - 10 ms  : DOOR_voidTask() (30 ms debounce + event FIFO), then
+             PROTO_voidTask() (RX drain, command dispatch, DOOR/ALARM/
+             STATUS? replies).
+  - 100 ms : CLIMATE_voidSampleTask() (collect sample, start next).
+  - 1 s    : CLIMATE_voidSecondTask() (update average, evaluate alarm),
+             then PROTO_voidSecondTask() (send TEMP:xx.x, toggle PF2).
+
+
+4. DECISIONS MADE IN THIS PHASE
+-------------------------------
+No new architectural decisions were added beyond decisions 1..39 in
+docs/architecture.md section 9.
+
+Verification checks performed on the integrated firmware:
+  - Purity check on main.c: no tm4c123gh6pm.h, stdio.h, string.h, printf,
+    float/double, malloc, while(1), or UART_CH0.
+  - All 9 IAR configurations (app, test_app, test_service, test_hal,
+    test_mcal, test_base, diag_adc, diag_lm35, spike) built with 0 errors
+    and 0 warnings.
+
+
+5. BENCH AND ACCEPTANCE RESULTS
+-------------------------------
+Memory (firmware/build/app/List/app.map, IAR EWARM 9.10):
+  - Code (flash)           : 5 528 B
+  - Read-only data (flash) :   836 B (includes 620 B vector table)
+  - Total flash            : 6 364 B of 256 KB (planned < 16 KB)
+  - Read/write data (RAM)  : 2 517 B of 32 KB (planned < 2.6 KB; includes
+                             2 048 B stack + 336 B UART rings + 133 B
+                             ring descriptors and module state)
+
+Bench and Stage 4 acceptance results (2026-12-05):
+  - T-HAL-03/04 : PASS (magnetic door switch polarity magnet near = CLOSED
+                  and 30 ms bounce rejection confirmed in test_hal and
+                  test_app).
+  - AT-01..AT-12: PASS across all 12 acceptance steps on the real
+                  prototype with 220 V lamp (parallel manual switch), 220 V
+                  plug (series live wire), magnetic door switch, LM35 with
+                  280R + 2.65 uF filter, HC-05, and the Android app.
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED (details: problems_log.md)
+------------------------------------------------------------------
+None during integration or Stage 4 acceptance. No new entry was added to
+docs/problems_log.md.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+  - DOORSW_CLOSED_LEVEL = GPIO_LOW (decision 5): no longer an assumption;
+    verified on the real magnetic switch (T-HAL-03/04, T-APP-05, AT-05).
+  - docs/architecture.md section 6.1: corrected SCHED_voidInit(0) to
+    SCHED_voidInit(SYSTICK_u32GetTick()) to match test_app.c and main.c.
+  - docs/architecture.md and docs/toolchain.md statuses updated to final.
+
+
+8. WHAT PHASE 4 (DELIVERABLES) STARTS FROM
+------------------------------------------
+Phase 4 (owner Omar Khaled, R5, with all members contributing; CLAUDE.md
+section 13) produces the three submission deliverables from the frozen
+integrated system:
+
+  1. Demo video script (REQ-DEL-02, ~5 minutes):
+     Record one continuous walkthrough on the real prototype with the phone
+     screen visible, following docs/test_plan.md section 6 in order:
+       - AT-01 : Power-up, app connect, initial STATUS?, relays OFF.
+       - AT-02 : Lamp ON/OFF from app, ACK-synchronised switch.
+       - AT-03 : Manual wall switch works with relay OFF; relay lights lamp
+                 with manual switch OFF (parallel wiring, LMP-02).
+       - AT-04 : Plug ON/OFF with load; tester confirms 0 V when OFF.
+       - AT-05 : Door open/close label updates within 0.1 s.
+       - AT-06 : 1 s TEMP: refresh and rise when warming LM35.
+       - AT-07/08 : Limit alert triggered and cleared (limit change and
+                    sensor warming/cooling).
+       - AT-09 : Door log showing timestamped entries in order.
+       - AT-10 : Disconnect/reconnect keeping log and syncing STATUS?.
+       - AT-11/12 : Board reset safe-start OFF and steady 1 s heartbeat.
+
+  2. Technical report (REQ-DEL-03, report/sections/ and report/figures/):
+     - Contributions (report/sections/contributions.md, already drafted).
+     - Flowcharts drawn from real code: main program flow (main.c init and
+       super-loop), protocol parser (CMD + PROTO), door debounce (DOORSW +
+       DOOR), and alarm logic (CLIMATE).
+     - Component list (hardware/components.md, confirm Stage 4 items) and
+       wiring diagrams (hardware/wiring/, including 280R + 2.65 uF LM35
+       filter and parallel lamp / series plug mains schematic).
+     - Prototype photos (hardware/photos/, panel + covered terminals).
+     - Problems faced and solutions (from docs/problems_log.md).
+     - Build final PDF report.
+
+  3. Release archive (REQ-DEL-01):
+     - One compressed file containing the firmware/ project folder and
+       app/ project folder (plus report and video link/archive as
+       required; keep large raw media out of git per .gitignore).
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - Project overview        : README.md
+  - Integrated entry point  : firmware/src/APP/main.c
+  - Final architecture      : docs/architecture.md
+  - Acceptance results      : docs/test_plan.md section 6
+  - Safety & mains results  : docs/hardware_safety.md section 6
+  - Previous layer          : docs/phase_summaries/phase2_app.txt

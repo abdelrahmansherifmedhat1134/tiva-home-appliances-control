@@ -2,7 +2,7 @@
 
 Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Omar Khaled
-Status: design baseline. Each step's result column is filled in when the step is run on the board.
+Status: acceptance complete (2026-12-05). Each step's result column is filled in when the step is run on the board.
 
 Every requirement of CLAUDE.md §6 is covered by at least one bench step (Section 7). Wiring: `pin_map.md`. Bring-up stages and safety: `hardware_safety.md`. **No mains during the layer tests (Sections 2–5).**
 
@@ -59,8 +59,8 @@ Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone a
 |---|---|---|---|
 | T-HAL-01 | Relay module powered from 5 V, IN1/IN2 on PA2/PA3, low-voltage load on contacts. Reset the board 5 times and power-cycle it 3 times | No click, no relay LED at any time before the test switches them (SYS-02) | |
 | T-HAL-02 | Test switches lamp relay ON 2 s, OFF; then plug relay | Each relay clicks, its LED lights and the load turns on only during ON; release is clean (no chatter) at 3.3 V high or after the fix of `hardware_safety.md` §4 | |
-| T-HAL-03 | Door: magnet away, then near, then away | `OPEN`, `CLOSED`, `OPEN` printed, one line per change (polarity per decision 5) | |
-| T-HAL-04 | Door: tap the switch wire on/off fast for 2 s (bounce) | Only the final stable state is reported; no burst of changes shorter than 30 ms | |
+| T-HAL-03 | Door: magnet away, then near, then away | `OPEN`, `CLOSED`, `OPEN` printed, one line per change (polarity per decision 5) | PASS (2026-12-05, confirmed in `test_hal` and `test_app`) |
+| T-HAL-04 | Door: tap the switch wire on/off fast for 2 s (bounce) | Only the final stable state is reported; no burst of changes shorter than 30 ms | PASS (2026-12-05, confirmed in `test_hal` and `test_app`) |
 | T-HAL-05 | LM35 at room temperature, compare with a room thermometer | Printed value within ±2 °C of the thermometer | |
 | T-HAL-06 | Warm the LM35 with a finger for 20 s | Value rises by several °C, falls again after release | |
 | T-HAL-07 | LED: test cycles red, green, blue | Each colour visible | |
@@ -94,18 +94,18 @@ These steps are also the demo-video script, in the order of the brief.
 
 | Step | Action | Expected | Result |
 |---|---|---|---|
-| AT-01 | Power up board and modules, open the app, connect | App connects, sends `STATUS?`, shows lamp, plug, door, temperature, alarm state; both relays off | |
-| AT-02 | App lamp switch ON, then OFF | Lamp lights / goes off; app switch follows the `ACK:` | |
-| AT-03 | Relay OFF: use the manual switch on and off; then relay ON with the manual switch off | Manual switch lights the lamp with the relay off; relay lights it with the switch off (parallel wiring) | |
-| AT-04 | App plug switch ON, then OFF, with a lamp/charger in the plug; measure with a tester at OFF | Load runs only when ON; **no voltage at the socket when OFF** | |
-| AT-05 | Open and close the door | App door label follows within 0.1 s | |
-| AT-06 | Watch the temperature 10 s, then warm the LM35 | Value refreshes every second; rises when warmed | |
-| AT-07 | Set a limit below the room temperature in the app | App shows the alert at once; set a limit above: alert clears | |
-| AT-08 | Limit just above room temperature, warm the LM35 | Alert appears when the temperature passes the limit, clears after cooling | |
-| AT-09 | Open/close the door 3 times, open the log | 6 entries with the phone's date and time, in order | |
-| AT-10 | Turn Bluetooth off on the phone, change the door state, reconnect | App reconnects, `STATUS?` shows the current state; log kept | |
-| AT-11 | Reset the board with the lamp on | Lamp goes off and stays off until a new command; app sees `TEMP:` resume | |
-| AT-12 | Run for 10 minutes | No freeze; `TEMP:` every second throughout | |
+| AT-01 | Power up board and modules, open the app, connect | App connects, sends `STATUS?`, shows lamp, plug, door, temperature, alarm state; both relays off | PASS (2026-12-05) |
+| AT-02 | App lamp switch ON, then OFF | Lamp lights / goes off; app switch follows the `ACK:` | PASS (2026-12-05) |
+| AT-03 | Relay OFF: use the manual switch on and off; then relay ON with the manual switch off | Manual switch lights the lamp with the relay off; relay lights it with the switch off (parallel wiring) | PASS (2026-12-05) |
+| AT-04 | App plug switch ON, then OFF, with a lamp/charger in the plug; measure with a tester at OFF | Load runs only when ON; **no voltage at the socket when OFF** | PASS (2026-12-05) |
+| AT-05 | Open and close the door | App door label follows within 0.1 s | PASS (2026-12-05) |
+| AT-06 | Watch the temperature 10 s, then warm the LM35 | Value refreshes every second; rises when warmed | PASS (2026-12-05) |
+| AT-07 | Set a limit below the room temperature in the app | App shows the alert at once; set a limit above: alert clears | PASS (2026-12-05) |
+| AT-08 | Limit just above room temperature, warm the LM35 | Alert appears when the temperature passes the limit, clears after cooling | PASS (2026-12-05) |
+| AT-09 | Open/close the door 3 times, open the log | 6 entries with the phone's date and time, in order | PASS (2026-12-05) |
+| AT-10 | Turn Bluetooth off on the phone, change the door state, reconnect | App reconnects, `STATUS?` shows the current state; log kept | PASS (2026-12-05) |
+| AT-11 | Reset the board with the lamp on | Lamp goes off and stays off until a new command; app sees `TEMP:` resume | PASS (2026-12-05) |
+| AT-12 | Run for 10 minutes | No freeze; `TEMP:` every second throughout | PASS (2026-12-05) |
 
 ## 7. Traceability
 
