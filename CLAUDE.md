@@ -313,15 +313,15 @@ The app only needs `docs/uart_protocol.md` frozen. It can be tested before the b
 
 ## 14. Team ownership
 
-The previous project was solo. This one is a team of **5**, so parallel work needs **frozen interfaces and clear owners**. The full division is `docs/ownership.md`; keep it and this table in step. All members build and test the hardware together; the role says who is responsible for (and named as author of) each area.
+The previous project was solo. This one is a team of **5**, so parallel work needs **frozen interfaces and clear owners**. The APP layer is shared: R3 owns the APP headers, R3/R4/R5 each implement their own APP modules against them. The full division is `docs/ownership.md`; keep it and this table in step. All members build and test the hardware together; the role says who is responsible for (and named as author of) each area.
 
 | Role | Owner | Owns |
 |---|---|---|
 | R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
-| R2 Hardware + HAL | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`; wiring, power, panel, mains safety |
-| R3 SERVICE + APP firmware, protocol | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP modules, `test_service`, `test_app` |
-| R4 Android app | Omar Ahmed | `app/` (Section 12) |
-| R5 Test, video, report | Omar Khaled | `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
+| R2 Hardware + HAL + Bluetooth module | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`, Bluetooth module bring-up; wiring, power, panel, mains safety |
+| R3 SERVICE + protocol + PROTO/APPLIANCE | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP headers, `PROTO`, `APPLIANCE`, `test_service`, `test_app` |
+| R4 Android app + DOOR | Omar Ahmed | `app/` (Section 12), APP `DOOR` |
+| R5 CLIMATE + test + report | Omar Khaled | APP `CLIMATE`, PC protocol test script (`tools/`), `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
 
 Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; R1 reviews before merge (a PR from R1 is reviewed by the owner of the area it touches). The `Author:` line of a new file names the owner of its area; names exactly as in this table.
 
