@@ -106,22 +106,51 @@ class BtLink(private val listener: Listener) {
     @SuppressLint("MissingPermission")
     private fun openSocket(device: BluetoothDevice): BluetoothSocket {
         val uuid = UUID.fromString(Protocol.SPP_UUID)
-        val secure = device.createRfcommSocketToServiceRecord(uuid)
-        try {
-            secure.connect()
-            return secure
-        } catch (e: IOException) {
-            closeQuietly(secure)
+
+        // Tried in order until one connects. The first is the standard way.
+        // Some phone and HC-05 pairs fail it with "read failed, socket might
+        // closed or timeout, read ret: -1" because the phone cannot look up
+        // the serial service on the module; the last way skips that lookup
+        // and opens RFCOMM channel 1, where the HC-05 always listens.
+        val attempts: List<() -> BluetoothSocket> = listOf(
+            { device.createRfcommSocketToServiceRecord(uuid) },
+            { device.createInsecureRfcommSocketToServiceRecord(uuid) },
+            { createSocketOnChannel1(device) },
+        )
+
+        var lastError: IOException? = null
+        for ((index, create) in attempts.withIndex()) {
+            if (index > 0) Thread.sleep(RETRY_PAUSE_MS)   // let the failed socket finish closing
+            val candidate = try {
+                create()
+            } catch (e: IOException) {
+                lastError = e
+                continue
+            }
+            try {
+                candidate.connect()
+                return candidate
+            } catch (e: IOException) {
+                closeQuietly(candidate)
+                lastError = e
+            }
         }
-        // Some HC-05 modules and phones only accept an insecure RFCOMM socket.
-        val insecure = device.createInsecureRfcommSocketToServiceRecord(uuid)
-        try {
-            insecure.connect()
-            return insecure
-        } catch (e: IOException) {
-            closeQuietly(insecure)
-            throw e
-        }
+        throw lastError ?: IOException("No connection method worked")
+    }
+
+    /**
+     * BluetoothDevice.createRfcommSocket(int) is a hidden Android method, reached
+     * by reflection. It is the widely used fallback for HC-05 modules, but it is
+     * not public API, so any failure is turned into an IOException.
+     */
+    @SuppressLint("DiscouragedPrivateApi")
+    private fun createSocketOnChannel1(device: BluetoothDevice): BluetoothSocket = try {
+        val method = device.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType)
+        method.invoke(device, 1) as BluetoothSocket
+    } catch (e: ReflectiveOperationException) {
+        throw IOException("Channel 1 fallback not available on this phone", e)
+    } catch (e: ClassCastException) {
+        throw IOException("Channel 1 fallback not available on this phone", e)
     }
 
     private fun readLoop(current: BluetoothSocket, mySession: Int) {
@@ -163,5 +192,6 @@ class BtLink(private val listener: Listener) {
 
     private companion object {
         const val READ_BUFFER_SIZE = 256
+        const val RETRY_PAUSE_MS = 300L
     }
 }
