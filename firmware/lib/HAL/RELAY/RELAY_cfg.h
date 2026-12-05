@@ -21,8 +21,7 @@
 
 /* Pin level that energises a relay: GPIO_LOW (active-low module) or
    GPIO_HIGH (active-high module).
-   ASSUMPTION: active-low until the real module is tested at Stage 3
-   (CLAUDE.md section 11 item 6, T-HAL-02). */
+   Verified on the real module (T-HAL-02, 2026-12-05): active-low. */
 #define RELAY_ACTIVE_LEVEL      GPIO_LOW
 
 /* 0 = push-pull output (3.3 V high, 0 V low).
@@ -30,7 +29,8 @@
        to its own 5 V (PA2/PA3 are 5 V tolerant, [DS] 10.1). Only for an
        active-low module that does not release at 3.3 V
        (docs/architecture.md decision 20).
-   ASSUMPTION: push-pull until T-HAL-02 shows the module releases at 3.3 V. */
+   Verified (T-HAL-02, 2026-12-05): push-pull, the module releases cleanly
+   at the 3.3 V high level. */
 #define RELAY_DRIVE_OPEN_DRAIN  0U
 
 #endif /* RELAY_CFG_H_ */

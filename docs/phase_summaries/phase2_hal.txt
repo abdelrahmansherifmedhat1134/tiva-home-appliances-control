@@ -1,0 +1,223 @@
+PHASE 2 SUMMARY - HAL LAYER
+===========================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Omar Ashraf
+Phase   : 2 - Implementation, layer 2 of 4: HAL (the part drivers)
+Result  : pull request "HAL layer: LED, RELAY, DOORSW, LM35, BT and
+          test_hal"; bench test test_hal on the real board (2026-12-05):
+          every step run passed; T-HAL-03/04 (door switch) not run yet,
+          the magnetic switch is not bought
+Reader  : any team member who did not work on this layer. After reading
+          this file you should know what each part driver does, what the
+          bench showed, what is still open, and which calls the layers
+          above will use.
+
+
+1. WHAT THIS LAYER WAS FOR
+--------------------------
+HAL (hardware abstraction layer) sits on top of MCAL. MCAL knows the
+chip (registers, pins); HAL knows the parts we wired to it: the relay
+module, the door switch, the LM35, the on-board LED and the HC-05.
+The layers above HAL ask for things like "lamp relay ON" or "what is
+the temperature" and never see a pin, a port or a register.
+
+Rules this layer follows:
+  - HAL calls only MCAL and lib/Common; it never includes the register
+    header tm4c123gh6pm.h.
+  - Pins, polarities, counts and periods are #defines in each module's
+    _cfg.h file, nowhere else. Wrong values stop the build (#error).
+  - Nothing waits after init. The only wait is the LM35 read used once
+    at start-up, and it has a fixed maximum (see section 3).
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Omar Ashraf (R2) unless stated otherwise. Each HAL module is a
+folder firmware/lib/HAL/<MOD>/ with <MOD>.c, <MOD>.h, <MOD>_cfg.h.
+
+  lib/HAL/LED/               on-board RGB LED (PF1/PF2/PF3)
+  lib/HAL/RELAY/             lamp relay (PA2) and plug relay (PA3)
+  lib/HAL/DOORSW/            door switch (PA4), debounced
+  lib/HAL/LM35/              temperature from the ADC
+  lib/HAL/BT/                HC-05 on UART1, bytes in, whole lines out
+  test_mains/test_hal.c      bench test T-HAL-01..11, run by stage
+  test_mains/diag_lm35.c     LM35 / PE3 diagnostic (section 6)
+  home_ctrl.ewp / .ewd       configurations test_hal and diag_lm35; HAL
+                             include paths; HAL built in app and test_hal
+  compile_flags.txt          HAL include paths for the clangd editor
+  hardware/components.md     list of components (report section)
+  docs/architecture.md       real HAL APIs (4.2), memory (8), decisions
+                             26-29 (owner: Abdelrahman Sherif Medhat, R1)
+  docs/toolchain.md          test_hal and diag_lm35 rows (owner: R1)
+  docs/pin_map.md            LM35 filter, verified config values (6)
+  docs/hardware_safety.md    LM35 filter, recorded bench results (6)
+  docs/problems_log.md       LM35 problem (owner: Omar Khaled, R5)
+
+No MCAL file was changed: the bench found no MCAL bug.
+
+
+3. HOW IT WORKS (one paragraph per module)
+------------------------------------------
+LED     Three colours, LED_RED / LED_GREEN / LED_BLUE, switched with
+        LED_voidSet(color, LED_ON/LED_OFF) or LED_voidToggle(color).
+        All three start off. Used for test results and the heartbeat.
+
+RELAY   Two relays, RELAY_LAMP and RELAY_PLUG, switched with
+        RELAY_voidSet(id, RELAY_ON/RELAY_OFF). The caller never knows
+        which pin level means ON: the module is active-low (a low pin
+        switches the relay on), and that fact lives only in RELAY_cfg.h.
+        Safe start (SYS-02): RELAY_voidInit is the first init after the
+        clock. It uses GPIO_voidInitOutputPin, so the first level the pin
+        ever drives is OFF; before that the pin drives nothing and the
+        relay stays released. The state reported to the phone is the
+        relay's, not the lamp's: the manual switch can light the lamp
+        while the relay is OFF (LMP-02).
+
+DOORSW  PA4 is an input with the chip's internal pull-up: open contact
+        reads high, closed contact (to GND) reads low. DOORSW_voidUpdate
+        is called every 10 ms and takes one sample. The state starts as
+        UNKNOWN and changes only after 3 equal samples in a row that
+        differ from it (30 ms), so contact bounce never shows as a burst
+        of changes (DOR-02). DOORSW_u8GetState returns UNKNOWN, OPEN or
+        CLOSED. Telling the phone is APP's job (module DOOR).
+
+LM35    One call collects the last sample, the next starts a new one
+        (every 100 ms in the application). The result is tenths of a
+        degree in an s16: 228 = 22.8 C. Maths: tenths = counts * 3300 /
+        4096 in u32 (largest 329.9 C, fits s16), truncated toward zero.
+        LM35_u8ReadBlocking is for start-up only: it polls at most 20 000
+        times (a few ms; one conversion takes about 16 us) and returns
+        LM35_OK or LM35_TIMEOUT instead of a value that could look real.
+
+BT      BT_u8ReadByte gives one received byte (assembling lines is the
+        SERVICE module CMD). BT_u8SendLine("ACK:LAMP:1") adds '\n' and
+        queues the whole line or nothing: the text and its '\n' are
+        copied into one buffer (48 characters max) and handed to UART in
+        ONE call, so a full transmit buffer can never split a line.
+
+
+4. DECISIONS MADE IN THIS LAYER (architecture.md section 9)
+-----------------------------------------------------------
+26  BT builds each line in one buffer and sends it with one call
+    (whole line or nothing).
+27  LM35 start-up read returns a status (OK / TIMEOUT) and has a fixed
+    maximum number of polls.
+28  Open-drain relay drive, if ever needed: open-drain is set while the
+    pin still drives nothing; only allowed with an active-low module.
+    Not needed on our module (section 5).
+29  RELAY has no "get state" call; APP module APPLIANCE owns the state.
+API changes from the Phase 1 draft: LED_voidSet takes the state as a
+second argument; LM35_s16ReadBlocking() became LM35_u8ReadBlocking(&t);
+LM35 and BT calls return named status codes.
+
+
+5. BENCH TEST RESULTS
+---------------------
+Program test_hal (configuration "test_hal"). A start menu runs all
+stages or one stage; Stage 3 is run alone, because T-HAL-01 asks for
+board resets, which restart the program. No mains: the relay contacts
+switched only an LED + 330R from the 5 V supply.
+
+Result 2026-12-05 (reported by the bench run, all checks [PASS]):
+  Stage 1  T-HAL-07 LED       red, green, blue visible
+  Stage 2  T-HAL-10 HC-05     TXD idle level about 3.28 V (limit 3.6 V):
+                              PB0 wired directly, no divider
+           T-HAL-08/09 BT     "BT test ready" shown on the phone; "hello"
+                              received, "echo:hello" shown; the HC-05 is
+                              at its factory 9600 baud
+           T-HAL-05/06 LM35   reads the room temperature (with the
+                              filter of section 6) and follows warming
+                              and cooling
+  Stage 3  T-HAL-01 safe      no click and no relay LED through 5 resets
+           start              and 3 power-ups (SYS-02)
+           T-HAL-02 relays    each relay on 2 s and off; active-low,
+                              clean release at the 3.3 V high level
+  T-HAL-11 build              test_hal, app, test_base, test_mcal,
+                              diag_adc, diag_lm35: 0 errors, 0 warnings
+  NOT RUN  T-HAL-03/04 door   the magnetic switch is not bought yet
+
+Config values set from the bench: RELAY_ACTIVE_LEVEL = GPIO_LOW and
+RELAY_DRIVE_OPEN_DRAIN = 0 (verified). DOORSW_CLOSED_LEVEL = GPIO_LOW
+stays an ASSUMPTION until T-HAL-03.
+
+Memory (IAR map file): test_hal 9.8 KB code + 6.9 KB constants in
+flash (of 256 KB), 2.6 KB RAM (of 32 KB; 2 KB of it is the stack).
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED (details: problems_log.md)
+------------------------------------------------------------------
+Problem - the LM35 reading was wrong and unstable.
+  What we saw: 40-45 C indoors (the room was about 20 C), noisy by
+  10-50 mV, and sometimes exactly 0 for 10-16 s, while a multimeter on
+  the LM35 output showed a steady voltage.
+  How we found the cause: a separate program, test_mains/diag_lm35.c
+  (configuration "diag_lm35"), checked the ADC first: PE3 tied to GND
+  read 0, PE3 tied to 3.3 V read 4095, no noise. So the chip side was
+  correct and the fault was between the LM35 and the pin.
+  Why: the LM35 cannot drive a capacitive load directly, and a wire is
+  one; its output became unstable. A multimeter averages its reading, so
+  it hides this.
+  Fix: a small filter at the pin: 280 ohm in series at the LM35 output,
+  2.65 uF from the PE3 side to GND, and 100 nF across the LM35 supply
+  legs. After it: 22.8 C with a spread of 4-7 counts (about 0.5 C).
+  This filter is now part of the wiring (pin_map.md section 5).
+
+Test-program design point (not a driver problem):
+  - T-HAL-01 asks for board resets, which restart the test program, so
+    test_hal has a start menu and every stage can be run on its own.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+  - The LM35 filter changed from "optional, 1k + 100 nF" to "required,
+    280 ohm + 2.65 uF, plus 100 nF supply bypass" (bench result).
+  - Relay polarity (decision 6) and drive mode (decision 20): no longer
+    assumptions; verified active-low, push-pull.
+  - HC-05 baud 9600 verified. UART_cfg.h (MCAL, owner R1) still calls it
+    an ASSUMPTION in a comment; R1 may update that comment.
+Earlier phase summaries are not rewritten; this file records the
+changes.
+
+
+8. WHAT THE SERVICE LAYER STARTS FROM
+-------------------------------------
+SERVICE (owner Zeyad Osama, R3) is pure C with no hardware: SCHED, CMD,
+MAVG, FMT. It does not call HAL. The APP layer (also R3) uses these HAL
+calls, and only these:
+
+  main.c    RELAY_voidInit() first after CLK_voidInit (SYS-02), then
+            LED_voidInit, DOORSW_voidInit, LM35_voidInit, BT_voidInit
+  APPLIANCE RELAY_voidSet(RELAY_LAMP / RELAY_PLUG, RELAY_ON / RELAY_OFF)
+            and keeps the state itself (RELAY has no getter)
+  DOOR      DOORSW_voidUpdate() every 10 ms, then DOORSW_u8GetState();
+            UNKNOWN at start-up is not a change (architecture.md 6.4)
+  CLIMATE   init: LM35_u8ReadBlocking(&t) to seed the average (on
+            LM35_TIMEOUT pick a defined behaviour and mark it
+            ASSUMPTION); every 100 ms: LM35_u8GetTempX10(&t), then
+            LM35_voidStartSample()
+  PROTO     BT_u8ReadByte(&b) until BT_NO_DATA, each byte into CMD;
+            BT_u8SendLine("TEMP:22.8") etc.; on BT_BUSY the line was not
+            queued and may be retried in the next 10 ms pass
+  heartbeat LED_voidToggle(LED_BLUE) every second
+
+Temperatures are s16 tenths of a degree everywhere; FMT turns 228 into
+"22.8". Lines given to BT_u8SendLine are at most 48 characters and have
+no '\n' (BT adds it).
+
+Open for later (not blocking SERVICE): run T-HAL-03/04 with the
+magnetic switch, set DOORSW_CLOSED_LEVEL from the result, and record it
+in a new commit. Until then APP assumes magnet near = CLOSED.
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - The real HAL APIs      : docs/architecture.md section 4.2
+  - Why each choice        : docs/architecture.md section 9 (26-29)
+  - Wiring, header pins    : docs/pin_map.md sections 1, 5 and 6
+  - Bench results, safety  : docs/hardware_safety.md section 6
+  - Every problem in detail: docs/problems_log.md
+  - The test steps         : docs/test_plan.md section 4
+  - Parts list             : hardware/components.md
+  - The driver code        : firmware/lib/HAL/<MOD>/
+  - The previous layer     : docs/phase_summaries/phase2_mcal.txt

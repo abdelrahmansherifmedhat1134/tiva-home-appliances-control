@@ -20,8 +20,9 @@
 
 /* Pin level that means "door closed" (GPIO_LOW or GPIO_HIGH).
    ASSUMPTION: magnet near the sensor = contact closed = PA4 pulled to GND
-   = door CLOSED (docs/architecture.md decision 5); checked with the real
-   sensor at Stage 2 (T-HAL-03). */
+   = door CLOSED (docs/architecture.md decision 5). NOT YET TESTED on the
+   bench: the magnetic switch is not bought yet; T-HAL-03/04 are run when
+   it arrives. */
 #define DOORSW_CLOSED_LEVEL     GPIO_LOW
 
 /* Equal raw samples, one per DOORSW_voidUpdate call (every 10 ms), needed
