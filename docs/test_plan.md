@@ -44,7 +44,7 @@ Tools: PC terminal on the virtual COM port; a Bluetooth serial terminal (phone a
 | Step | Check (automatic) | Expected |
 |---|---|---|
 | T-SRV-01 | RINGBUF: fill to capacity, one more push fails, pop in order, wrap-around | `[PASS] RINGBUF: ...` (4 checks) |
-| T-SRV-02 | SCHED: feed tick values 0…3000 ms, count due events | 300 × 10 ms, 30 × 100 ms, 3 × 1 s; also correct across the `u32` wrap (start at 0xFFFFF000) |
+| T-SRV-02 | SCHED: feed tick values 0…3000 ms, count due events | 300 × 10 ms, 30 × 100 ms, 3 × 1 s; also correct across the `u32` wrap (start at 0xFFFFFC18, 1000 ms before the u32 wrap) |
 | T-SRV-03 | CMD valid lines: `LAMP:1`, `LAMP:0`, `PLUG:1`, `PLUG:0`, `LIMIT:30`, `LIMIT:-5`, `LIMIT:0`, `LIMIT:32767`, `LIMIT:-32768`, `STATUS?` | Correct type and value each |
 | T-SRV-04 | CMD `\r\n` ending, empty lines, `\r` alone | Same results as `\n`; empty lines give no command |
 | T-SRV-05 | CMD invalid: `lamp:1`, `LAMP:2`, `LAMP: 1`, `LAMP:10`, `LIMIT:`, `LIMIT:abc`, `LIMIT:+5`, `LIMIT:32768`, `LIMIT:1.5`, `STATUS`, `HELLO` | `CMD_INVALID` each |

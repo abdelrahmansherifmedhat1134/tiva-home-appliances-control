@@ -31,6 +31,7 @@ Status: Phase 0. Reference for building, flashing and debugging the firmware.
 | `diag_adc` | `test_mains/diag_adc.c` | ADC clock diagnostic: tries five ADC clock set-ups and prints the registers (found that the ADC needs the PLL powered, architecture.md decision 24). |
 | `diag_lm35` | `test_mains/diag_lm35.c` | LM35 / PE3 diagnostic: PE3 to GND, PE3 to 3.3 V, then the live LM35 in bursts or 1 Hz continuous windows (found the LM35 output filter, `problems_log.md` 2026-12-05). |
 | `test_hal` | `test_mains/test_hal.c` | HAL bench test T-HAL-01 … 11 (`test_plan.md` §4), run by stage (start menu: all, or Stage 1, 2 or 3); options cloned from `test_mcal`. |
+| `test_service` | `test_mains/test_service.c` | SERVICE layer bench test (T-SRV-01..09). |
 | `test_<layer>` | `test_mains/test_<layer>.c` | One per layer, added with the layer. |
 
 ## 3. Build
