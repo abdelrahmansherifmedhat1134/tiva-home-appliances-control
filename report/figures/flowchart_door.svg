@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="680" viewBox="0 0 880 680">
+  <title>Door Debounce and Event Queue (DOORSW + DOOR)</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <style>
+      .title { font: 700 17px Segoe UI, Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .subtitle { font: 400 12px Segoe UI, Arial, Helvetica, sans-serif; fill: #475569; }
+      .node-title { font: 600 12px Segoe UI, Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .node-sub { font: 400 11px Segoe UI, Arial, Helvetica, sans-serif; fill: #334155; }
+      .mono { font: 600 11px Consolas, Courier New, monospace; fill: #0f172a; }
+      .mono-sm { font: 400 10.5px Consolas, Courier New, monospace; fill: #334155; }
+      .lbl { font: 600 11px Segoe UI, Arial, Helvetica, sans-serif; fill: #1e293b; }
+      .lbl-yes { font: 700 11px Segoe UI, Arial, Helvetica, sans-serif; fill: #15803d; }
+      .lbl-no { font: 700 11px Segoe UI, Arial, Helvetica, sans-serif; fill: #b91c1c; }
+      .box { fill: #f8fafc; stroke: #334155; stroke-width: 1.6; rx: 6; ry: 6; }
+      .box-init { fill: #eff6ff; stroke: #1d4ed8; stroke-width: 1.6; rx: 6; ry: 6; }
+      .box-safe { fill: #fefce8; stroke: #a16207; stroke-width: 1.8; rx: 6; ry: 6; }
+      .box-term { fill: #0f172a; stroke: #0f172a; stroke-width: 1.6; rx: 18; ry: 18; }
+      .term-txt { font: 700 12px Segoe UI, Arial, Helvetica, sans-serif; fill: #ffffff; }
+      .diamond { fill: #fff7ed; stroke: #c2410c; stroke-width: 1.6; }
+      .box-action { fill: #f0fdf4; stroke: #15803d; stroke-width: 1.6; rx: 6; ry: 6; }
+      .box-warn { fill: #fef2f2; stroke: #b91c1c; stroke-width: 1.6; rx: 6; ry: 6; }
+      .group { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.2; stroke-dasharray: 5 4; rx: 8; ry: 8; }
+      .edge { fill: none; stroke: #334155; stroke-width: 1.6; marker-end: url(#arrow); }
+      .edge-noarrow { fill: none; stroke: #334155; stroke-width: 1.6; }
+    </style>
+  </defs>
+  <rect x="0" y="0" width="880" height="680" fill="#ffffff"/>
+
+  <text x="440" y="28" text-anchor="middle" class="title">Door Debounce &amp; Change-Event Queue (DOORSW.c &amp; DOOR.c)</text>
+  <text x="440" y="47" text-anchor="middle" class="subtitle">Called every 10 ms by DOOR_voidTask(); 3 equal samples (30 ms) required to accept a transition</text>
+  <rect x="24" y="68" width="424" height="584" class="group"/>
+  <text x="40" y="88" class="lbl">1. HAL Debounce: DOORSW_voidUpdate()</text>
+  <rect x="76" y="104" width="320" height="42" class="box-init"/>
+  <text x="236.0" y="121.5" text-anchor="middle" class="node-title">Read raw PA4 (internal pull-up)</text>
+  <text x="236.0" y="136.5" text-anchor="middle" class="mono-sm">raw = (PA4 == GPIO_LOW) ? CLOSED : OPEN</text>
+  <path d="M 236,146 L 236,172" class="edge"/>
+  <polygon points="236,172 366,212 236,252 106,212" class="diamond"/>
+  <text x="236" y="216.0" text-anchor="middle" class="mono">state == UNKNOWN?</text>
+  <text x="72" y="204" class="lbl-yes">YES (reset)</text>
+  <path d="M 106,212 L 60,212 L 60,276" class="edge"/>
+  <rect x="36" y="276" width="192" height="92" class="box-safe"/>
+  <text x="132.0" y="296.0" text-anchor="middle" class="node-title">Startup Stabilisation</text>
+  <text x="132.0" y="311.0" text-anchor="middle" class="mono-sm">if raw == candidate: count++</text>
+  <text x="132.0" y="326.0" text-anchor="middle" class="mono-sm">else: candidate=raw, count=1</text>
+  <text x="132.0" y="341.0" text-anchor="middle" class="mono-sm">if count &gt;= 3:</text>
+  <text x="132.0" y="356.0" text-anchor="middle" class="mono-sm">  state = candidate, count = 0</text>
+  <text x="250" y="264" class="lbl-no">NO</text>
+  <path d="M 236,252 L 330,252 L 330,276" class="edge"/>
+  <polygon points="330,276 432,316 330,356 228,316" class="diamond"/>
+  <text x="330" y="320.0" text-anchor="middle" class="mono">raw == state?</text>
+  <text x="248" y="368" class="lbl-yes">YES</text>
+  <path d="M 278,337 L 278,392" class="edge"/>
+  <rect x="240" y="392" width="92" height="52" class="box"/>
+  <text x="286.0" y="408.0" text-anchor="middle" class="node-title">Bounce /</text>
+  <text x="286.0" y="422.0" text-anchor="middle" class="node-sub">unchanged:</text>
+  <text x="286.0" y="436.0" text-anchor="middle" class="mono-sm">count = 0</text>
+  <text x="392" y="368" class="lbl-no">NO</text>
+  <path d="M 382,337 L 382,464" class="edge"/>
+  <rect x="240" y="464" width="196" height="86" class="box-action"/>
+  <text x="338.0" y="488.5" text-anchor="middle" class="node-title">Opposite level sample:</text>
+  <text x="338.0" y="503.5" text-anchor="middle" class="mono-sm">count++</text>
+  <text x="338.0" y="518.5" text-anchor="middle" class="mono-sm">if count &gt;= 3 (30 ms):</text>
+  <text x="338.0" y="533.5" text-anchor="middle" class="mono-sm">  state = raw, count = 0</text>
+  <path d="M 338,550 L 338,596 L 484,596 L 484,132 L 502,132" class="edge"/>
+  <rect x="468" y="68" width="388" height="584" class="group"/>
+  <text x="484" y="88" class="lbl">2. APP Event FIFO: DOOR_voidTask()</text>
+  <rect x="502" y="104" width="326" height="48" class="box-init"/>
+  <text x="665.0" y="124.5" text-anchor="middle" class="mono">new = DOORSW_u8GetState()</text>
+  <text x="665.0" y="139.5" text-anchor="middle" class="node-sub">Ignore if new == DOOR_STATE_UNKNOWN</text>
+  <path d="M 665,152 L 665,180" class="edge"/>
+  <polygon points="665,180 803,224 665,268 527,224" class="diamond"/>
+  <text x="665" y="228.0" text-anchor="middle" class="mono">state == UNKNOWN?</text>
+  <text x="795" y="216" class="lbl-yes">YES</text>
+  <path d="M 803,224 L 832,224 L 832,284 L 740,284" class="edge"/>
+  <rect x="556" y="266" width="184" height="52" class="box-safe"/>
+  <text x="648.0" y="282.0" text-anchor="middle" class="node-title">First debounced reading</text>
+  <text x="648.0" y="296.0" text-anchor="middle" class="mono-sm">state = new; NO event</text>
+  <text x="648.0" y="310.0" text-anchor="middle" class="node-sub">(decision 15)</text>
+  <text x="530" y="276" class="lbl-no">NO</text>
+  <path d="M 527,224 L 496,224 L 496,374 L 525,374" class="edge"/>
+  <polygon points="665,332 805,374 665,416 525,374" class="diamond"/>
+  <text x="665" y="378.0" text-anchor="middle" class="mono">new != state?</text>
+  <text x="678" y="430" class="lbl-yes">YES (OPEN <-> CLOSED)</text>
+  <path d="M 665,416 L 665,446" class="edge"/>
+  <rect x="494" y="446" width="342" height="86" class="box-action"/>
+  <text x="665.0" y="470.5" text-anchor="middle" class="mono">state = new</text>
+  <text x="665.0" y="485.5" text-anchor="middle" class="mono-sm">if queue_count &lt; 4 (DOOR_EVENT_QUEUE_SIZE):</text>
+  <text x="665.0" y="500.5" text-anchor="middle" class="mono-sm">  push new to FIFO (tail = (tail + 1) % 4)</text>
+  <text x="665.0" y="515.5" text-anchor="middle" class="node-sub">else: drop event (decision 34)</text>
+  <path d="M 665,532 L 665,566" class="edge"/>
+  <text x="802" y="366" class="lbl-no">NO</text>
+  <path d="M 805,374 L 836,374 L 836,586 L 785,586" class="edge"/>
+  <rect x="545" y="566" width="240" height="40" class="box-term"/>
+  <text x="665.0" y="590.0" text-anchor="middle" class="term-txt">PROTO sends DOOR:... in 10 ms</text>
+</svg>
