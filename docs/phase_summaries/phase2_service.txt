@@ -1,0 +1,177 @@
+PHASE 2 SUMMARY - SERVICE LAYER
+===============================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Zeyad Osama
+Phase   : 2 - Implementation, layer 3 of 4: SERVICE (hardware-free services)
+Result  : pull request "SERVICE layer: SCHED, CMD, MAVG, FMT and
+          test_service"; bench test test_service on the real board
+          (2026-12-05): SUMMARY: 64 passed, 0 failed
+Reader  : any team member who did not work on this layer. After reading
+          this file you should know what each service module does, what
+          the bench showed, what decisions were added, and which calls
+          the APP layer will use.
+
+
+1. WHAT THIS LAYER WAS FOR
+--------------------------
+SERVICE sits above HAL and MCAL and below APP. It holds all pure
+logic that does not touch pins, registers or hardware peripherals:
+periodic task scheduling, protocol line assembly and parsing, moving
+averaging, and number-to-text formatting.
+
+Rules this layer follows:
+  - Pure C with no hardware access: no MCAL or HAL headers, and never
+    tm4c123gh6pm.h. Files include only std_types.h, their own _cfg.h
+    and their own .h.
+  - No standard library: no stdio.h, no string.h, no printf, no malloc,
+    no float or double.
+  - Sizes and periods are #defines in each module's _cfg.h (FMT has
+    nothing to configure, so it has no _cfg.h).
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Zeyad Osama (R3) unless stated otherwise. Each SERVICE module is
+a folder firmware/lib/Service/<MOD>/ with <MOD>.c, <MOD>.h, and (except
+FMT) <MOD>_cfg.h.
+
+  lib/Service/SCHED/         periodic task timing from tick (SYS-03)
+  lib/Service/CMD/           Bluetooth line assembly and parser
+                             (COM-02, LMP-01, PLG-01, LIM-01, COM-03)
+  lib/Service/MAVG/          moving average over N s16 samples (TMP-02)
+  lib/Service/FMT/           s16 and tenths-of-degree to text (TMP-02)
+  test_mains/test_service.c  automatic bench test T-SRV-01..09
+  home_ctrl.ewp / .ewd       configuration test_service; Service group
+                             and include paths; built in app and
+                             test_service (owner: R1 / R3)
+  compile_flags.txt          Service include paths for clangd
+  docs/architecture.md       real SERVICE APIs (4.3), test_service
+                             memory (8), decisions 30-33 (9)
+  docs/toolchain.md          test_service row in section 2 table
+  docs/test_plan.md          T-SRV-02 wrap start updated to 0xFFFFFC18
+
+No Common, MCAL or HAL file was changed (RINGBUF tested unchanged).
+
+
+3. HOW IT WORKS (one paragraph per module)
+------------------------------------------
+SCHED   Tracks one u32 last-run timestamp per task (SCHED_TASK_10MS,
+        SCHED_TASK_100MS, SCHED_TASK_1S) using periods from SCHED_cfg.h
+        (10, 100, 1000 ms). SCHED_voidInit(now) sets all timestamps to
+        now. SCHED_u8IsDue(task, now) checks (now - last) >= period in
+        unsigned 32-bit arithmetic (safe across the 49.7-day wrap) and
+        advances last += period to keep reports on a fixed grid.
+
+CMD     Assembles bytes one at a time via CMD_u8PutChar into a 32-byte
+        buffer (31 chars + 0). '\r' is ignored in all states; empty
+        lines are ignored; lines over 31 chars switch to DISCARD until
+        '\n' (resync). An unparsed ready line is dropped when a new
+        byte arrives. CMD_voidParse(&cmd) copies the line into acText
+        (for ACK: echo), releases the buffer, and matches LAMP:0/1,
+        PLUG:0/1, STATUS?, or LIMIT:<n> (optional '-', 1..5 digits,
+        s16 range -32768..32767, leading zeros allowed).
+
+MAVG    Maintains a circular window of MAVG_WINDOW_SIZE (10) s16 values
+        and an s32 running sum inside caller-owned MAVG_t structs.
+        MAVG_voidAdd evicts the oldest sample once full and updates the
+        sum in O(1) time. MAVG_s16Get returns s32Sum / u8Count (0 when
+        empty), using C99 integer division truncated toward zero.
+
+FMT     Converts signed 16-bit integers (FMT_u8S16ToText, buffer >=
+        FMT_S16_BUF_SIZE = 7) and tenths of a degree (FMT_u8TempX10ToText,
+        buffer >= FMT_TEMP_BUF_SIZE = 8) into 0-terminated ASCII strings
+        and returns the character count without '\0'. Negates via s32
+        so -32768 converts safely without overflow.
+
+
+4. DECISIONS MADE IN THIS LAYER (architecture.md section 9)
+-----------------------------------------------------------
+30  SCHED catch-up: a late loop gets one SCHED_DUE per missed period
+    (last += period) to keep the 1 s grid and avoid losing reports.
+31  LIMIT leading zeros accepted ("LIMIT:007" = 7, "LIMIT:-0" = 0);
+    ACK: echoes the received text unchanged.
+32  CMD_t carries a copy of the line (acText), so PROTO can echo it
+    after CMD's internal buffer is reused.
+33  A ready line that was not parsed is dropped when the next byte
+    arrives in CMD_u8PutChar.
+
+
+5. BENCH TEST RESULTS
+---------------------
+Program test_service (configuration "test_service"), automatic run on
+the LaunchPad over USB only (no external parts, no manual input).
+Output over UART0 at 115200 8N1 (COM9); blue LED blinked every 250 ms
+while running and stayed solid green at the end.
+
+Result 2026-12-05 (all checks [PASS], 0 failed):
+  T-SRV-01 RINGBUF    5/5  8 pushes, 9th push FULL, count 8 / free 0,
+                           8 pops in order + EMPTY, 300-byte wrap-around
+  T-SRV-02 SCHED      7/7  0..3000 ms (300 / 30 / 3), u32 wrap from
+                           0xFFFFFC18 (300 / 30 / 3), invalid task 3
+  T-SRV-03 CMD valid  11/11 LAMP:1/0, PLUG:1/0, LIMIT:30/-5/0/32767/
+                           -32768/007, STATUS? (type, value, acText)
+  T-SRV-04 CMD ends   5/5  "LAMP:1\r\n", "\n", "\r\n", "\r", 31-char line
+  T-SRV-05 CMD bad    13/13 lamp:1, LAMP:2, "LAMP: 1", LAMP:10, LIMIT:,
+                           LIMIT:abc, LIMIT:+5, LIMIT:32768,
+                           LIMIT:-32769, LIMIT:1.5, LIMIT:123456,
+                           STATUS, HELLO -> CMD_INVALID
+  T-SRV-06 CMD ovf    2/2  40-char overflow + resync to LAMP:1; 32-char
+                           line dropped
+  T-SRV-07 MAVG       6/6  empty, 10..100 -> 55, add 110 -> 65, 1/2/2 ->
+                           1, -1/-2 -> -1, -5/-5/-5 -> -5
+  T-SRV-08 FMT        15/15 all 10 temp examples and 5 s16 values + len
+  T-SRV-09 build      [INFO] all 8 IAR configurations built with 0
+                           errors and 0 warnings
+  SUMMARY: 64 passed, 0 failed
+
+Memory (IAR map file): test_service 7 328 B code + 2 968 B constants
+in flash (of 256 KB), 2 596 B RAM (of 32 KB; 2 KB of it is the stack).
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED (details: problems_log.md)
+------------------------------------------------------------------
+None. All 8 IAR configurations built cleanly and all 64 checks passed on
+the first bench run; nothing was added to docs/problems_log.md.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+  - Window size ownership: architecture.md sections 5 and 6.5 drafted
+    CLIMATE_AVG_SAMPLES in CLIMATE_cfg.h; MAVG places MAVG_WINDOW_SIZE
+    (10U) in MAVG_cfg.h so MAVG_t embeds its fixed storage array.
+  - T-SRV-02 wrap start value changed from 0xFFFFF000 to 0xFFFFFC18
+    (1000 ms before the u32 wrap) in docs/test_plan.md.
+Earlier phase summaries are not rewritten; this file records the
+changes.
+
+
+8. WHAT THE APP LAYER STARTS FROM
+---------------------------------
+APP (owner Zeyad Osama, R3) uses these SERVICE calls alongside HAL:
+
+  main.c    SCHED_voidInit(0) after SYSTICK_voidInit and before enabling
+            global interrupts; in the super-loop read now =
+            SYSTICK_u32GetTick() and dispatch SCHED_u8IsDue for
+            SCHED_TASK_10MS, SCHED_TASK_100MS and SCHED_TASK_1S
+  PROTO     CMD_voidInit() at init; every 10 ms feed bytes from
+            BT_u8ReadByte(&b) into CMD_u8PutChar(b) until
+            CMD_LINE_READY, call CMD_voidParse(&cmd), and act on
+            cmd.u8Type / cmd.s16Value / cmd.acText (for ACK: echo);
+            use FMT_u8TempX10ToText(temp_x10, buf) to format TEMP:xx.x
+            (and FMT_u8S16ToText where signed integer text is needed)
+  CLIMATE   MAVG_voidInit(&avg) at init and seed with MAVG_voidAdd from
+            the start-up LM35_u8ReadBlocking; every 100 ms push the new
+            sample with MAVG_voidAdd(&avg, t); every 1 s read the
+            average with MAVG_s16Get(&avg)
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - The real SERVICE APIs  : docs/architecture.md section 4.3
+  - Why each choice        : docs/architecture.md section 9 (30-33)
+  - Protocol grammar       : docs/uart_protocol.md sections 2, 3 and 4
+  - The test steps         : docs/test_plan.md section 3
+  - Module source code     : firmware/lib/Service/<MOD>/
+  - The bench test         : firmware/test_mains/test_service.c
+  - The previous layer     : docs/phase_summaries/phase2_hal.txt
