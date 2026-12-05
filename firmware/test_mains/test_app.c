@@ -10,10 +10,9 @@
  * Parts  : Stage 3: LaunchPad + USB cable in DEBUG port (POWER SELECT = DEBUG),
  *          external 5 V supply (>= 1 A) with common GND, HC-05, LM35 with its
  *          output filter (docs/pin_map.md section 5), 2-channel 5 V relay
- *          module with LED + 330R loads on the contacts, jumper wire on PA4
- *          as the door (to GND = CLOSED, open = OPEN; magnetic switch not
- *          fitted yet). NO MAINS. Phone with a Bluetooth serial terminal app
- *          (newline = LF; CR+LF for T-APP-10).
+ *          module with LED + 330R loads on the contacts, magnetic door switch
+ *          on PA4 (magnet near = CLOSED, magnet away = OPEN). NO MAINS. Phone
+ *          with a Bluetooth serial terminal app (newline = LF; CR+LF for T-APP-10).
  *
  * Wiring : (docs/pin_map.md section 5; header positions from [UG] SPMU296)
  *          5 V supply - -> LaunchPad GND J2.1 (common GND, never to J3.1 5 V).
@@ -22,7 +21,7 @@
  *                and 100 nF across +Vs/GND.
  *          Relays: DC+/DC- -> 5 V +/-; IN1 -> PA2 J2.10; IN2 -> PA3 J2.9;
  *                  each COM -> 5 V +, NO -> LED + 330R -> GND.
- *          Door jumper: PA4 J2.8 <-> GND J2.1 (closed) or open (OPEN).
+ *          Door switch: one wire -> PA4 J2.8, other wire -> GND J2.1.
  *
  * Terminal: LaunchPad virtual COM port (COM9), 115200 8N1 (PuTTY) for steps
  *           and automatic results; phone Bluetooth terminal (9600 8N1) for
@@ -166,7 +165,7 @@ static const char * const Global_apcTodo02[] =
 
 static const char * const Global_apcTodo03[] =
 {
-    "[TODO] T-APP-03: set lamp ON (LAMP:1), plug OFF (PLUG:0), PA4 to GND;",
+    "[TODO] T-APP-03: set lamp ON (LAMP:1), plug OFF (PLUG:0), magnet near;",
     "       send STATUS? -> expect LAMP:1, PLUG:0, DOOR:CLOSED, TEMP:xx.x, ALARM:0"
 };
 
@@ -178,7 +177,7 @@ static const char * const Global_apcTodo04[] =
 
 static const char * const Global_apcTodo05[] =
 {
-    "[TODO] T-APP-05: remove/touch PA4 door jumper to GND 5 times (open/close)",
+    "[TODO] T-APP-05: move magnet away/near the door switch 5 times (open/close)",
     "       -> expect 10 DOOR: lines alternating OPEN/CLOSED, none missing"
 };
 

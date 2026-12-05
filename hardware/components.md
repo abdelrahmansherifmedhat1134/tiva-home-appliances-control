@@ -17,7 +17,7 @@ Status column: **have** = on the bench and used in a passed test; **to confirm**
 | TM4C123G LaunchPad | 1 | TI EK-TM4C123GXL, TM4C123GH6PM, silicon rev. 7 (verified by `test_base`) | SYS-01; whole system | have |
 | HC-05 Bluetooth module | 1 | Classic Bluetooth SPP, 6-pin breakout (VCC, GND, TXD, RXD, STATE, EN), 5 V supply, 3.3 V logic, factory 9600 baud | COM-01, APP-06 | have |
 | LM35 temperature sensor | 1 | LM35DZ (or LM35), TO-92, 10 mV/°C, 4–30 V supply | TMP-01, TMP-02 | have |
-| Magnetic door switch | 1 | Two-wire reed sensor + magnet part, normally open (closes when the magnet is near); a push-button is the brief's fallback | DOR-01, DOR-02 | to buy |
+| Magnetic door switch | 1 | Two-wire reed sensor + magnet part, normally open (closes when the magnet is near); a push-button is the brief's fallback | DOR-01, DOR-02 | have |
 | 5 V relay module, 2 channels | 1 | SRD-05VDC-SL-C relays, contacts **10 A 250 VAC**, optocoupler inputs IN1/IN2, VCC/GND; usually active-low | LMP-01, PLG-01, SYS-02; `hardware_safety.md` §1.4, §4 | have |
 | External 5 V power supply | 1 | 5 V DC, **≥ 1 A** (load ≈ 250 mA: two relay coils 70–90 mA each, HC-05 ≤ 40 mA, LM35 < 0.1 mA) | Powers relays, LM35, HC-05; `pin_map.md` §5 | have |
 | 220 V lamp with manual switch | 1 set | Lamp + lamp holder + wall-type manual switch | LMP-01, LMP-02 (relay contacts in parallel with the switch) | to confirm |
