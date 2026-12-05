@@ -32,9 +32,11 @@ Status column: **have** = on the bench and used in a passed test; **to confirm**
 | USB cable | 1 | USB A to Micro-B, data-capable | Powers the LaunchPad (DEBUG port), flashing, UART0 terminal; `pin_map.md` §2 | have |
 | Breadboard | 1 | Full size (830 points) with two power rails (+5 V, GND) | Stages 2–3 wiring, common ground (brief wiring diagram) | to confirm |
 | Jumper wires | ~20 + ~10 | Male–female (LaunchPad header → module pins) and male–male (breadboard) | All low-voltage connections; keep them short (errata GPIO#10) | to confirm |
-| Resistor 1 kΩ | 2 | ¼ W, 5 % | Optional HC-05 TXD divider (series part) and optional LM35 filter (series part); `pin_map.md` §4–5 | to confirm |
+| Resistor 1 kΩ | 1 | ¼ W, 5 % | Optional HC-05 TXD divider (series part); `pin_map.md` §4 | to confirm |
+| Resistor 280 Ω | 1 | ¼ W, 5 % | LM35 output filter, series part (required, bench 2026-12-05); `pin_map.md` §5 | have |
 | Resistor 2 kΩ | 1 | ¼ W, 5 % (or 2 × 1 kΩ in series) | Optional HC-05 TXD divider (to GND), only if TXD idle > 3.3 V (T-HAL-10) | to confirm |
-| Capacitor 100 nF | 1 | Ceramic, ≥ 16 V | Optional LM35 filter at PE3, after the 1 kΩ | to confirm |
+| Capacitor 2.65 µF | 1 | ≥ 16 V (if electrolytic: + toward PE3) | LM35 output filter at PE3, after the 280 Ω (required) | have |
+| Capacitor 100 nF | 1 | Ceramic, ≥ 16 V | LM35 supply bypass across its +Vs and GND legs | have |
 | LED | 2 | 5 mm, any colour | Stage 3 low-voltage load, one per relay contact (no mains during layer tests) | to confirm |
 | Resistor 330 Ω | 2 | ¼ W, 5 % (5 V supply: ≈ 9 mA per LED) | Current limit for the Stage 3 LED loads | to confirm |
 | Terminal blocks | ~4 | Screw terminal blocks, mains-rated (≥ 250 VAC, ≥ 10 A), with cover | Stage 4 mains joints on the panel, no exposed screws; `hardware_safety.md` §1.3 | to confirm |
@@ -46,5 +48,5 @@ Status column: **have** = on the bench and used in a passed test; **to confirm**
 
 - **No mains during any layer test.** In Stages 2–3 the relay contacts switch only the LED + 330 Ω loads from the 5 V supply (`hardware_safety.md` §1.7, §3).
 - The external 5 V supply never connects to the LaunchPad 5 V pin (J3.1); only GND is shared (J2.1 or J3.2).
-- The divider and the LM35 filter are fitted only if the bench needs them (T-HAL-10, T-HAL-05/06); record the result in `problems_log.md`.
+- The LM35 filter is required (bench 2026-12-05, `problems_log.md`). The HC-05 divider is fitted only if T-HAL-10 measures TXD above 3.3 V.
 - The brief's text asks for one 2-channel relay module, while its wiring diagram draws two single-channel modules. Either works with the same pins (PA2, PA3); this list follows the text.

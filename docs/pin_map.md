@@ -71,7 +71,7 @@ External 5 V supply (≥ 1 A) powers every module. Its GND goes to LaunchPad GND
 | LaunchPad J2.10 (PA2) | relay module IN1 (lamp channel) | |
 | LaunchPad J2.9 (PA3) | relay module IN2 (plug channel) | |
 | LaunchPad J2.8 (PA4) | door switch wire A | wire B → GND. |
-| LaunchPad J3.9 (PE3) | LM35 OUT | Short wire. Optional filter: 1 kΩ series + 100 nF to GND at the pin (the LM35 must not drive a capacitor directly; a series resistor isolates it). |
+| LaunchPad J3.9 (PE3) | LM35 OUT through 280 Ω | Required filter (bench 2026-12-05, `problems_log.md`): 280 Ω in series at the LM35 OUT leg, 2.65 µF from the PE3 side of the resistor to GND (corner ≈ 214 Hz); 100 nF across the LM35 +Vs and GND legs. Without it the LM35 output was unstable (the LM35 must not drive a wire's capacitance directly; the series resistor isolates it). |
 | LaunchPad J1.3 (PB0, U1Rx) | HC-05 TXD | ≤ 3.6 V (Section 4). |
 | LaunchPad J1.4 (PB1, U1Tx) | HC-05 RXD | 3.3 V logic from the Tiva. |
 | — | HC-05 STATE, EN | Not connected. |
