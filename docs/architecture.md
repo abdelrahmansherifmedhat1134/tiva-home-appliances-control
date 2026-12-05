@@ -3,7 +3,7 @@
 Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Abdelrahman Sherif Medhat
 Target: TM4C123GH6PM on the EK-TM4C123GXL LaunchPad (silicon revision 7), IAR EWARM 9.10
-Status: design baseline. It becomes "final" when the integrated code matches it (Phase 3).
+Status: final (matches integrated Phase 3 code).
 
 Related documents: `pin_map.md` (pins and wiring), `uart_protocol.md` (Bluetooth messages), `test_plan.md` (bench tests and traceability), `hardware_safety.md` (mains safety and bring-up), `toolchain.md` (build and flash).
 
@@ -183,7 +183,7 @@ RESET
   -> RELAY_voidInit          (both relay pins start driving OFF: GPIO_voidInitOutputPin, SYS-02)
   -> LED, DOORSW, LM35 (ADC), BT (UART1) init
   -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO init
-  -> SYSTICK_voidInit, SCHED_voidInit(0), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
+  -> SYSTICK_voidInit, SCHED_voidInit(SYSTICK_u32GetTick()), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
   -> LOOP forever:
         now = SYSTICK_u32GetTick()
         if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); PROTO_voidTask()
@@ -297,21 +297,21 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
 | `test_app` | 8 111 B | 4 081 B | 2 684 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
-| `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL and HAL code. Replaced after the Phase 3 build. |
+| `app` | 5 528 B | 836 B | 2 517 B | integrated application (`main.c`, APP, SERVICE, HAL, MCAL, RINGBUF); 6 364 B flash total, RAM = 2 048 B stack + 336 B UART rings + 133 B ring descriptors and module state |
 
-Planned RAM for the application (to be confirmed by the Phase 3 map file):
+Confirmed against `firmware/build/app/List/app.map`: actual flash is 6 364 B (6.21 KB of 256 KB, within the < 16 KB target) and actual RAM is 2 517 B (2.46 KB of 32 KB, within the < 2.6 KB budget):
 
-| Item | RAM (bytes) |
+| Item | Planned RAM (bytes) |
 |---|---|
 | UART1 rings: RX 64, TX 128 | 192 |
 | UART0 rings: RX 16, TX 128 | 144 |
 | CMD line buffer | 32 |
 | MAVG window (10 × `s16`) + state | ~30 |
-| Other module state | < 64 |
+| Other module state & ring descriptors | < 72 |
 | Stack (linker file) | 2048 |
-| **Total** | **< 2.6 KB of 32 KB** |
+| **Planned / Actual Total** | **< 2.6 KB / 2 517 B of 32 KB** |
 
-Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
+Flash: 6 364 B actual (< 16 KB of 256 KB planned). Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
 
 ---
 
