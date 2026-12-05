@@ -54,7 +54,9 @@ folder firmware/lib/HAL/<MOD>/ with <MOD>.c, <MOD>.h, <MOD>_cfg.h.
   docs/hardware_safety.md    LM35 filter, recorded bench results (6)
   docs/problems_log.md       LM35 problem (owner: Omar Khaled, R5)
 
-No MCAL file was changed: the bench found no MCAL bug.
+The bench found no MCAL bug. Only one MCAL comment changed: UART_cfg.h
+now records the 9600 baud as verified (owner: Abdelrahman Sherif
+Medhat, R1).
 
 
 3. HOW IT WORKS (one paragraph per module)
@@ -174,8 +176,8 @@ Test-program design point (not a driver problem):
     280 ohm + 2.65 uF, plus 100 nF supply bypass" (bench result).
   - Relay polarity (decision 6) and drive mode (decision 20): no longer
     assumptions; verified active-low, push-pull.
-  - HC-05 baud 9600 verified. UART_cfg.h (MCAL, owner R1) still calls it
-    an ASSUMPTION in a comment; R1 may update that comment.
+  - HC-05 baud 9600 verified; the ASSUMPTION comment in UART_cfg.h
+    (MCAL) now says verified (comment only, no code change).
 Earlier phase summaries are not rewritten; this file records the
 changes.
 
