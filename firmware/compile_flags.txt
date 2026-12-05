@@ -20,3 +20,7 @@
 -Ilib/HAL/DOORSW
 -Ilib/HAL/LM35
 -Ilib/HAL/BT
+-Ilib/Service/SCHED
+-Ilib/Service/CMD
+-Ilib/Service/MAVG
+-Ilib/Service/FMT
