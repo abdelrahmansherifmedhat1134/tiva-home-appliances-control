@@ -1,6 +1,6 @@
 # Toolchain
 
-Status: Phase 0. Reference for building, flashing and debugging the firmware.
+Status: final (matches integrated Phase 3 project). Reference for building, flashing and debugging the firmware.
 
 ## 1. Tools
 
