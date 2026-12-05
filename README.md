@@ -94,13 +94,20 @@ The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`ap
 
 ## Team
 
-| Role | Member | Owns |
-|---|---|---|
-| R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
-| R2 Hardware + HAL | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`; wiring, power, panel, mains safety |
-| R3 SERVICE + APP firmware, protocol | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP modules, `test_service`, `test_app` |
-| R4 Android app | Omar Ahmed | `app/` |
-| R5 Test, video, report | Omar Khaled | `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
+| Role | Member | Code | Owns |
+|---|---|---|---|
+| R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `2300100` | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
+| R2 Hardware + HAL + Bluetooth module | Omar Ashraf Abdelhamed | `2301056` | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`, Bluetooth module bring-up; wiring, power, panel, mains safety |
+| R3 SERVICE + protocol + `PROTO` / `APPLIANCE` | Zeyad Osama Mohamed | `2300678` | `uart_protocol.md`, SERVICE, `RINGBUF`, APP headers, `PROTO`, `APPLIANCE`, `test_service`, `test_app` |
+| R4 Android app + `DOOR` | Omar Ahmed Hassan | `2300206` | `app/`, APP `DOOR` |
+| R5 `CLIMATE` + test + report | Omar Khaled Abdelaty | `2300366` | APP `CLIMATE`, `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
+
+---
+
+## Demo Video and Technical Report
+
+- **Demo Video:** [Demo_Video/project_demo.mp4](Demo_Video/project_demo.mp4)
+- **Technical Report (PDF):** [report/Home_Appliances_Control_Report.pdf](report/Home_Appliances_Control_Report.pdf)
 
 ---
 
@@ -109,6 +116,7 @@ The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`ap
 ```
 .
 ├── app/                        # Android Studio Kotlin project
+├── Demo_Video/                 # Prototype demonstration video (project_demo.mp4)
 ├── docs/                       # Design specifications, test plan, logs, phase summaries
 ├── firmware/
 │   ├── lib/
@@ -120,7 +128,7 @@ The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`ap
 │   ├── startup/                # startup_ewarm.c, tm4c123gh6pm.icf
 │   └── test_mains/             # Per-layer bench tests and diagnostics
 ├── hardware/                   # Component list, wiring diagrams, prototype photos
-├── report/                     # Technical report sections and figures
+├── report/                     # Technical report sections, SVG figures, and PDF report
 └── README.md
 ```
 
