@@ -98,15 +98,21 @@ GPIO and safe start (SYS-02): a level written to GPIODATA while the pin is an in
 
 ### 4.2 HAL
 
-| Module | Hides | Main API (draft) |
-|---|---|---|
-| `RELAY` | PA2 (lamp), PA3 (plug), active level (`RELAY_ACTIVE_LEVEL`), drive mode | `RELAY_voidInit()`, `RELAY_voidSet(id, RELAY_ON/OFF)` |
-| `DOORSW` | PA4, internal pull-up, closed level (`DOORSW_CLOSED_LEVEL`), debounce (`DOORSW_STABLE_COUNT`) | `DOORSW_voidInit()`, `DOORSW_voidUpdate()` (every 10 ms), `DOORSW_u8GetState()` → `DOORSW_UNKNOWN/OPEN/CLOSED` |
-| `LM35` | ADC channel, mV per count, conversion to tenths of °C | `LM35_voidInit()`, `LM35_voidStartSample()`, `LM35_u8GetTempX10(*s16)`, `LM35_s16ReadBlocking()` (init only) |
-| `LED` | PF1/PF2/PF3 | `LED_voidInit()`, `LED_voidSet(color)`, `LED_voidToggle(color)` |
-| `BT` | UART1, 9600 baud, newline | `BT_voidInit()`, `BT_u8ReadByte(*byte)`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) |
+HAL modules call only MCAL and `lib/Common`; none includes the register header. Pins, polarities, counts and periods are in each module's `_cfg.h`.
 
-Safe start (SYS-02): `RELAY_voidInit` sets each relay pin with `GPIO_voidInitOutputPin(port, pin, OFF level)`, so the pin goes from reset (DEN = 0, undriven; an active-low module stays released) straight to driving OFF, with no other level in between (Section 4.1, decision 25). `RELAY_voidInit` is the first module init after the clock.
+| Module | Hides | API |
+|---|---|---|
+| `RELAY` | PA2 (lamp), PA3 (plug), active level (`RELAY_ACTIVE_LEVEL`, default `GPIO_LOW`), drive mode (`RELAY_DRIVE_OPEN_DRAIN`, default 0); invalid values stop the build (`#error`) | `RELAY_voidInit()`, `RELAY_voidSet(RELAY_LAMP/RELAY_PLUG, RELAY_ON/RELAY_OFF)` (any other state value = OFF; unknown id ignored) |
+| `DOORSW` | PA4, internal pull-up, closed level (`DOORSW_CLOSED_LEVEL`, default `GPIO_LOW`), debounce (`DOORSW_STABLE_COUNT` = 3) | `DOORSW_voidInit()`, `DOORSW_voidUpdate()` (every 10 ms), `DOORSW_u8GetState()` → `DOORSW_UNKNOWN/OPEN/CLOSED` |
+| `LM35` | ADC0/AIN0 (through `ADC_voidInit`), mV per count, conversion to tenths of °C | `LM35_voidInit()`, `LM35_voidStartSample()`, `LM35_u8GetTempX10(*s16)` → `LM35_OK / LM35_BUSY / LM35_NO_SAMPLE / LM35_INVALID`, `LM35_u8ReadBlocking(*s16)` (init only, at most `LM35_BLOCKING_MAX_POLLS` polls) → `LM35_OK / LM35_TIMEOUT / LM35_INVALID` |
+| `LED` | PF1/PF2/PF3, on level (`LED_ON_LEVEL`) | `LED_voidInit()`, `LED_voidSet(LED_RED/GREEN/BLUE, LED_ON/LED_OFF)`, `LED_voidToggle(color)` |
+| `BT` | UART1 (`BT_UART_CHANNEL`), 9600 baud (`UART_cfg.h`), newline, longest line (`BT_LINE_MAX` = 48) | `BT_voidInit()`, `BT_u8ReadByte(*byte)` → `BT_OK / BT_NO_DATA / BT_INVALID`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) → `BT_OK / BT_BUSY / BT_TOO_LONG / BT_INVALID` |
+
+Changes from the Phase 1 draft: `LED_voidSet` takes the state as a second argument; `LM35_s16ReadBlocking()` became `LM35_u8ReadBlocking(*s16)`, which returns a status instead of a value that could look valid after a timeout (decision 27); the LM35 and BT functions return named status codes. `RELAY` has no state getter: the commanded relay state is owned by `APPLIANCE` (Section 7; decision 29).
+
+Safe start (SYS-02): `RELAY_voidInit` sets each relay pin with `GPIO_voidInitOutputPin(port, pin, OFF level)`, so the pin goes from reset (DEN = 0, undriven; an active-low module stays released) straight to driving OFF, with no other level in between (Section 4.1, decision 25). `RELAY_voidInit` is the first module init after the clock. With `RELAY_DRIVE_OPEN_DRAIN = 1`, `GPIO_voidSetPinOpenDrain` is called first, while the pin is still an undriven input, so ODR is set before the digital enable as in [DS] §10.3, and the first driven state is already open-drain OFF (decision 28).
+
+BT line output: `BT_u8SendLine` copies the text and its `\n` into one local buffer of `BT_LINE_MAX + 2` bytes and queues it with one `UART_u8SendString` call, which takes the whole string or nothing; two calls (text, then `\n`) could leave a line without its end when the second call finds the ring full (decision 26).
 
 LM35 conversion: `temp_x10 = adc × 3300 / 4096` (3.3 V reference, 12 bits, 10 mV/°C → 1 mV = 0.1 °C). The product fits in `u32` (max 4095 × 3300 = 13 513 500). Integer division truncates toward zero (decision 9). Resolution 0.08 °C per count.
 
@@ -283,7 +289,8 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 | Configuration | Code (flash) | Read-only data (flash) | Read/write data (RAM) | Notes |
 |---|---|---|---|---|
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
-| `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL code. Replaced after the Phase 3 build. |
+| `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
+| `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL and HAL code. Replaced after the Phase 3 build. |
 
 Planned RAM for the application (to be confirmed by the Phase 3 map file):
 
@@ -303,7 +310,7 @@ Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vecto
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–25 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–29 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -332,3 +339,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–25 are decisions thi
 | 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), CLAUDE.md §7.1; `GPIO_cfg.h`. |
 | 24 | PLL for the ADC | PLL powered up by `CLK_voidSetAdcClockPiosc` and left powered (bypassed) | Bench result (`diag_adc`, revision 7): with ADCCC = PIOSC the ADC converts only while the PLL is powered; powering it down as [DS] §13.3.2.6 describes leaves SS3 BUSY and ADC0 unresettable. Cost: the PLL's supply current; it never clocks the CPU. |
 | 25 | Safe-start output order | `GPIO_voidInitOutputPin`: DEN off, DIR output, DATA = level, DEN on | Bench result (T-MCAL-04): writing DATA while the pin is an input is ignored by the hardware, so "write the level, then set the direction" cannot work on this chip. With DEN off the pin does not drive, so the level is set before the first driven edge. |
+| 26 | BT whole-line send | Text + `\n` built in one bounded local buffer (`BT_LINE_MAX` = 48), queued with one `UART_u8SendString` | One call is all-or-nothing, so a line can never lose its `\n`. The longest protocol line (`ACK:` + 31 characters) is 35. Alternative not used: check `UART_u8GetTxFree` ≥ length + 1, then two calls. |
+| 27 | LM35 blocking read | `LM35_u8ReadBlocking(*s16)`: at most `LM35_BLOCKING_MAX_POLLS` (20 000) polls, returns `LM35_OK` or `LM35_TIMEOUT` | A status instead of a fallback temperature, so `CLIMATE` cannot mistake a failed ADC for a real reading. One conversion takes about 16 µs; the bound is several ms. |
+| 28 | Open-drain relay start | `GPIO_voidSetPinOpenDrain` before `GPIO_voidInitOutputPin`; open-drain allowed only with `RELAY_ACTIVE_LEVEL = GPIO_LOW` (`#error` otherwise) | [DS] §10.3 sets ODR before DEN; the pin is an undriven input at that moment, so SYS-02 still holds. Open-drain can only pull low, so it cannot switch an active-high module on. |
+| 29 | Relay state owner | `RELAY` has no getter; `APPLIANCE` keeps the commanded state | One owner per datum (Section 7). The state is the relay's, not the lamp's (LMP-02). |

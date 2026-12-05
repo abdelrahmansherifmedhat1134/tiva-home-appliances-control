@@ -58,7 +58,20 @@ Relay modules differ; most 2-channel 5 V modules are **active-low** (input LOW =
 
 - Door switch: run the HAL test, move the magnet to the sensor and away. Magnet near must read CLOSED. If it reads the opposite, change `DOORSW_CLOSED_LEVEL` (one `#define`).
 - LM35 (flat face toward you: +Vs, OUT, GND — confirm on the part's datasheet before wiring). At 25 °C the output is 250 mV. A reversed LM35 gets hot quickly: switch off at once if the part warms without being touched.
+- LM35 output filter (required, `pin_map.md` §5): 280 Ω in series at the OUT leg, 2.65 µF from the PE3 side to GND, 100 nF across +Vs/GND at the sensor.
 
 ## 6. Observations to record for the report
 
 Relay polarity and drive result, HC-05 TXD level, door polarity, any noise on the LM35 reading and the fix, any unexpected reset or relay click at power-up, and every mains check done before Stage 4.
+
+Recorded results (Stages 2 and 3, `test_hal`, 2026-12-05):
+
+| Item | Result |
+|---|---|
+| Relay polarity | Active-low (`RELAY_ACTIVE_LEVEL GPIO_LOW`), T-HAL-02 |
+| Relay drive | Push-pull; clean release at the 3.3 V high level, no open-drain or transistor needed, T-HAL-02 |
+| Safe start | No click and no relay LED through 5 resets and 3 power-ups, T-HAL-01 (SYS-02) |
+| HC-05 TXD idle level | About 3.28 V (limit 3.6 V); PB0 wired directly, no divider, T-HAL-10 |
+| LM35 | Unstable output without a filter (40–45 °C, dropouts to 0); stable with the §5 filter: 19–23 °C indoors, spread 4–15 counts (`problems_log.md` 2026-12-05) |
+| Door polarity | **Not tested yet**: the magnetic switch is not bought. T-HAL-03/04 are run when it arrives |
+| Mains checks | None yet (Stage 4) |

@@ -71,7 +71,7 @@ External 5 V supply (≥ 1 A) powers every module. Its GND goes to LaunchPad GND
 | LaunchPad J2.10 (PA2) | relay module IN1 (lamp channel) | |
 | LaunchPad J2.9 (PA3) | relay module IN2 (plug channel) | |
 | LaunchPad J2.8 (PA4) | door switch wire A | wire B → GND. |
-| LaunchPad J3.9 (PE3) | LM35 OUT | Short wire. Optional filter: 1 kΩ series + 100 nF to GND at the pin (the LM35 must not drive a capacitor directly; a series resistor isolates it). |
+| LaunchPad J3.9 (PE3) | LM35 OUT through 280 Ω | Required filter (bench 2026-12-05, `problems_log.md`): 280 Ω in series at the LM35 OUT leg, 2.65 µF from the PE3 side of the resistor to GND (corner ≈ 214 Hz); 100 nF across the LM35 +Vs and GND legs. Without it the LM35 output was unstable (the LM35 must not drive a wire's capacitance directly; the series resistor isolates it). |
 | LaunchPad J1.3 (PB0, U1Rx) | HC-05 TXD | ≤ 3.6 V (Section 4). |
 | LaunchPad J1.4 (PB1, U1Tx) | HC-05 RXD | 3.3 V logic from the Tiva. |
 | — | HC-05 STATE, EN | Not connected. |
@@ -86,7 +86,9 @@ Mains side (Stage 4 only, `hardware_safety.md`):
 
 | Constant | File | Default | Verified at |
 |---|---|---|---|
-| `RELAY_ACTIVE_LEVEL` | `RELAY_cfg.h` | low (active-low module) | Stage 3 |
-| `RELAY_DRIVE_OPEN_DRAIN` | `RELAY_cfg.h` | 0 (push-pull) | Stage 3 |
-| `DOORSW_CLOSED_LEVEL` | `DOORSW_cfg.h` | low (magnet near = closed contact) | Stage 2 |
-| `BT_BAUD` | `BT_cfg.h` / `UART_cfg.h` | 9600 | Stage 2 (HC-05 factory setting) |
+| `RELAY_ACTIVE_LEVEL` | `RELAY_cfg.h` | low (active-low module) | **Verified** 2026-12-05, T-HAL-02: the module is active-low |
+| `RELAY_DRIVE_OPEN_DRAIN` | `RELAY_cfg.h` | 0 (push-pull) | **Verified** 2026-12-05, T-HAL-02: both relays release cleanly at the 3.3 V high level |
+| `DOORSW_CLOSED_LEVEL` | `DOORSW_cfg.h` | low (magnet near = closed contact) | **Not yet tested**: the magnetic switch is not bought yet (T-HAL-03/04 open) |
+| `BT_BAUD` | `UART_cfg.h` (`UART1_BAUD`) | 9600 | **Verified** 2026-12-05, T-HAL-08/09: HC-05 at its factory 9600 baud |
+
+Measured HC-05 TXD idle level: about 3.28 V (T-HAL-10, limit 3.6 V), so PB0 is wired directly, without the divider.
