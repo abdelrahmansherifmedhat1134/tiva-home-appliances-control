@@ -9,7 +9,7 @@
         android:name="android.permission.BLUETOOTH_ADMIN"
         android:maxSdkVersion="30" />
 
-    <!-- Android 12+: needed to list paired devices and connect.
+    <!-- Android 12+: needed to list paired devices and connect (classic and BLE).
          No BLUETOOTH_SCAN: the app only uses devices already paired in
          the phone's Bluetooth settings, so it never scans. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -17,6 +17,10 @@
     <uses-feature
         android:name="android.hardware.bluetooth"
         android:required="true" />
+    <!-- BLE serial modules sold as "HC-05" also need Bluetooth Low Energy. -->
+    <uses-feature
+        android:name="android.hardware.bluetooth_le"
+        android:required="false" />
 
     <application
         android:allowBackup="false"

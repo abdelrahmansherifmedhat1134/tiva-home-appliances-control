@@ -66,7 +66,7 @@ class OneShot<out T>(private val content: T) {
 class MainViewModel(app: Application) : AndroidViewModel(app), BtLink.Listener {
 
     private val prefs = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val link = BtLink(this)
+    private val link = BtLink(app, this)
     private val doorFilter = DoorChangeFilter()
     private val logStore = DoorLogStore(File(app.filesDir, DOOR_LOG_FILE))
     private val handler = Handler(Looper.getMainLooper())
