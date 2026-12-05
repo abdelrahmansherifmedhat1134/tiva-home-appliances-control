@@ -47,6 +47,9 @@ data class UiState(
 sealed interface UiEvent {
     data class Message(val text: String) : UiEvent
     data object AlarmRaised : UiEvent
+
+    /** All connection methods failed: [report] lists each method's error. */
+    data class ConnectFailed(val deviceName: String, val deviceAddress: String, val report: String) : UiEvent
 }
 
 /** Wraps a UiEvent so it is handled only once. */
@@ -100,7 +103,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app), BtLink.Listener {
 
     // ---- user actions -------------------------------------------------------
 
-    fun connect(device: BluetoothDevice, name: String) {
+    /** Device chosen by the user, kept for the error report. */
+    private var deviceAddress = ""
+
+    fun connect(device: BluetoothDevice, name: String, address: String) {
+        deviceAddress = address
         cancelAckTimeouts()
         update { UiState(link = LinkState.CONNECTING, deviceName = name, limit = it.limit) }
         link.connect(device)
@@ -155,9 +162,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), BtLink.Listener {
         link.send(Command.Limit(current.limit).line)
     }
 
-    override fun onConnectFailed(reason: String) {
+    override fun onConnectFailed(report: String) {
+        val name = current.deviceName.orEmpty()
         resetAfterDisconnect()
-        message(R.string.msg_connect_failed, reason)
+        emit(UiEvent.ConnectFailed(name, deviceAddress, report))
     }
 
     override fun onDisconnected() {

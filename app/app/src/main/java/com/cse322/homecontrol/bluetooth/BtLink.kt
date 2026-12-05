@@ -28,7 +28,8 @@ class BtLink(private val listener: Listener) {
     /** All callbacks run on the main thread. */
     interface Listener {
         fun onConnected()
-        fun onConnectFailed(reason: String)
+        /** [report] has one line per method tried and the error it gave. */
+        fun onConnectFailed(report: String)
         fun onLine(line: String)
         fun onDisconnected()
     }
@@ -56,8 +57,8 @@ class BtLink(private val listener: Listener) {
         thread(name = "bt-connect") {
             val opened = try {
                 openSocket(device)
-            } catch (e: IOException) {
-                post(mySession) { listener.onConnectFailed(e.message ?: e.javaClass.simpleName) }
+            } catch (e: ConnectFailedException) {
+                post(mySession) { listener.onConnectFailed(e.message.orEmpty()) }
                 return@thread
             }
             mainHandler.post {
@@ -112,30 +113,30 @@ class BtLink(private val listener: Listener) {
         // closed or timeout, read ret: -1" because the phone cannot look up
         // the serial service on the module; the last way skips that lookup
         // and opens RFCOMM channel 1, where the HC-05 always listens.
-        val attempts: List<() -> BluetoothSocket> = listOf(
-            { device.createRfcommSocketToServiceRecord(uuid) },
-            { device.createInsecureRfcommSocketToServiceRecord(uuid) },
-            { createSocketOnChannel1(device) },
+        val attempts: List<Pair<String, () -> BluetoothSocket>> = listOf(
+            "secure SPP" to { device.createRfcommSocketToServiceRecord(uuid) },
+            "insecure SPP" to { device.createInsecureRfcommSocketToServiceRecord(uuid) },
+            "channel 1" to { createSocketOnChannel1(device) },
         )
 
-        var lastError: IOException? = null
-        for ((index, create) in attempts.withIndex()) {
+        // One line per failed method, shown to the user when all of them fail.
+        val report = StringBuilder()
+        for ((index, attempt) in attempts.withIndex()) {
+            val (label, create) = attempt
             if (index > 0) Thread.sleep(RETRY_PAUSE_MS)   // let the failed socket finish closing
-            val candidate = try {
-                create()
-            } catch (e: IOException) {
-                lastError = e
-                continue
-            }
+            var candidate: BluetoothSocket? = null
             try {
+                candidate = create()
                 candidate.connect()
                 return candidate
-            } catch (e: IOException) {
-                closeQuietly(candidate)
-                lastError = e
+            } catch (e: Exception) {
+                // Exception, not only IOException: a SecurityException or a
+                // reflection error must end up in the report, not crash the app.
+                candidate?.let(::closeQuietly)
+                report.append("${index + 1}. $label: ${e.javaClass.simpleName}: ${e.message}\n")
             }
         }
-        throw lastError ?: IOException("No connection method worked")
+        throw ConnectFailedException(report.toString().trim())
     }
 
     /**
@@ -189,6 +190,9 @@ class BtLink(private val listener: Listener) {
             // Nothing useful to do: the socket is unusable either way.
         }
     }
+
+    /** All connection methods failed; the message lists each one's error. */
+    class ConnectFailedException(report: String) : IOException(report)
 
     private companion object {
         const val READ_BUFFER_SIZE = 256

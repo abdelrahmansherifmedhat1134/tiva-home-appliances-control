@@ -15,6 +15,8 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -108,6 +110,7 @@ class MainActivity : AppCompatActivity() {
             when (val event = oneShot.take()) {
                 is UiEvent.Message -> toast(event.text)
                 UiEvent.AlarmRaised -> showAlarmDialog()
+                is UiEvent.ConnectFailed -> showConnectFailedDialog(event)
                 null -> Unit
             }
         }
@@ -175,9 +178,10 @@ class MainActivity : AppCompatActivity() {
 
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.choose_device)
-            .setItems(devices.map { it.second }.toTypedArray()) { _, which ->
+            // The address tells apart two modules with the same name.
+            .setItems(devices.map { "${it.second}\n${it.first.address}" }.toTypedArray()) { _, which ->
                 val (device, name) = devices[which]
-                viewModel.connect(device, name)
+                viewModel.connect(device, name, device.address)
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -317,6 +321,30 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.alarm_title)
             .setMessage(getString(R.string.alarm_message, state.temperature ?: "?", state.limit))
             .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    /** Shows why each connection method failed, with a button to copy it for a bug report. */
+    private fun showConnectFailedDialog(event: UiEvent.ConnectFailed) {
+        val details = getString(
+            R.string.connect_failed_details,
+            event.deviceName,
+            event.deviceAddress,
+            Build.MANUFACTURER,
+            Build.MODEL,
+            Build.VERSION.RELEASE,
+            Build.VERSION.SDK_INT,
+            event.report,
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.connect_failed_title)
+            .setMessage(details)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNeutralButton(R.string.copy) { _, _ ->
+                val clipboard = getSystemService(ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(ClipData.newPlainText(getString(R.string.connect_failed_title), details))
+                toast(getString(R.string.msg_copied))
+            }
             .show()
     }
 

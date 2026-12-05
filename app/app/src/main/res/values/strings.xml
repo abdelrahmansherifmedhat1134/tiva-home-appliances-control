@@ -49,7 +49,10 @@
 
     <string name="msg_no_bluetooth">This phone has no Bluetooth.</string>
     <string name="msg_permission_denied">Bluetooth permission is needed to connect.</string>
-    <string name="msg_connect_failed">Could not connect: %1$s</string>
+    <string name="connect_failed_title">Could not connect</string>
+    <string name="connect_failed_details">Device: %1$s (%2$s)\nPhone: %3$s %4$s, Android %5$s (API %6$d)\n\nMethods tried:\n%7$s</string>
+    <string name="copy">Copy</string>
+    <string name="msg_copied">Copied</string>
     <string name="msg_connection_lost">Connection lost. Tap Connect to reconnect.</string>
     <string name="msg_no_reply">No reply from the board.</string>
     <string name="msg_limit_invalid">Enter a whole number from %1$d to %2$d.</string>
