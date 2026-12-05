@@ -38,6 +38,7 @@ data class UiState(
     val plugPending: Boolean = false,
     val doorOpen: Boolean? = null,
     val temperature: String? = null,
+    val temperatureTenths: Int? = null,
     val alarm: Boolean = false,
     val limit: Int = Protocol.DEFAULT_LIMIT,
 )
@@ -166,7 +167,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), BtLink.Listener {
 
     override fun onLine(line: String) {
         when (val msg = Protocol.parseBoardLine(line)) {
-            is BoardMessage.Temperature -> update { it.copy(temperature = msg.text) }   // REQ-APP-03
+            is BoardMessage.Temperature ->   // REQ-APP-03
+                update { it.copy(temperature = msg.text, temperatureTenths = msg.tenths) }
             is BoardMessage.Door -> onDoor(msg.open)
             is BoardMessage.Alarm -> onAlarm(msg.active)
             is BoardMessage.Lamp -> update { it.copy(lamp = msg.on) }

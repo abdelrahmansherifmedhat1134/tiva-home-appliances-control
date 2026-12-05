@@ -2,10 +2,11 @@
  * File   : MainActivity.kt
  * Layer  : Android app / screen
  * Author : Omar Ahmed
- * Brief  : The only screen: connection, lamp and plug switches, door and
- *          temperature, limit and alert, door log. It draws MainViewModel's
- *          state and forwards taps; the Bluetooth permission and device
- *          choice are handled here because they need an Activity.
+ * Brief  : The only screen, drawn as a wall switch panel: connection, lamp
+ *          and plug plates, temperature with its limit gauge, door, door log.
+ *          It draws MainViewModel's state and forwards taps; the Bluetooth
+ *          permission and device choice are handled here because they need an
+ *          Activity.
  ******************************************************************************/
 package com.cse322.homecontrol
 
@@ -16,15 +17,20 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.View
-import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.annotation.ColorRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -32,7 +38,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.cse322.homecontrol.databinding.ActivityMainBinding
+import com.cse322.homecontrol.protocol.Protocol
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
 
 class MainActivity : AppCompatActivity() {
 
@@ -40,6 +49,9 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val logAdapter = DoorLogAdapter()
     private var alarmDialog: AlertDialog? = null
+
+    /** Limit chosen with the - / + buttons but not sent yet; null = no change. */
+    private var limitDraft: Int? = null
 
     private val bluetoothAdapter: BluetoothAdapter?
         get() = getSystemService(BluetoothManager::class.java)?.adapter
@@ -61,6 +73,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         applySystemBarPadding()
 
+        if (savedInstanceState?.containsKey(KEY_LIMIT_DRAFT) == true) {
+            limitDraft = savedInstanceState.getInt(KEY_LIMIT_DRAFT)
+        }
+
         binding.doorLogList.layoutManager = LinearLayoutManager(this)
         binding.doorLogList.adapter = logAdapter
 
@@ -69,27 +85,18 @@ class MainActivity : AppCompatActivity() {
             else viewModel.disconnect()
         }
 
-        // setOnClickListener fires only for user taps, not when render() sets
-        // isChecked. The switch is put back at once: it moves when the ACK arrives.
-        binding.lampSwitch.setOnClickListener {
-            val wanted = binding.lampSwitch.isChecked
-            binding.lampSwitch.isChecked = !wanted
-            viewModel.setLamp(wanted)
-        }
-        binding.plugSwitch.setOnClickListener {
-            val wanted = binding.plugSwitch.isChecked
-            binding.plugSwitch.isChecked = !wanted
-            viewModel.setPlug(wanted)
-        }
+        // A plate asks for the opposite of the confirmed relay state; it only
+        // changes colour when the board's ACK arrives (Section 8.4).
+        binding.lampPlate.setOnClickListener { viewModel.setLamp(viewModel.state.value?.lamp != true) }
+        binding.plugPlate.setOnClickListener { viewModel.setPlug(viewModel.state.value?.plug != true) }
 
-        binding.setLimitButton.setOnClickListener { submitLimit() }
-        binding.limitInput.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_DONE) {
-                submitLimit()
-                true
-            } else {
-                false
-            }
+        binding.limitMinus.setOnClickListener { stepLimit(-1) }
+        binding.limitPlus.setOnClickListener { stepLimit(+1) }
+        binding.limitDraft.setOnClickListener { showLimitDialog() }
+        binding.setLimitButton.setOnClickListener {
+            limitDraft?.let { viewModel.setLimit(it.toString()) }
+            limitDraft = null
+            viewModel.state.value?.let(::render)
         }
 
         viewModel.state.observe(this, ::render)
@@ -104,6 +111,11 @@ class MainActivity : AppCompatActivity() {
                 null -> Unit
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        limitDraft?.let { outState.putInt(KEY_LIMIT_DRAFT, it) }
     }
 
     override fun onDestroy() {
@@ -181,18 +193,35 @@ class MainActivity : AppCompatActivity() {
             LinkState.CONNECTING -> getString(R.string.status_connecting, state.deviceName)
             LinkState.CONNECTED -> getString(R.string.status_connected, state.deviceName)
         }
+        binding.connectionDot.backgroundTintList =
+            tint(if (connected) R.color.connected else R.color.ink_muted)
         binding.connectButton.setText(
             if (state.link == LinkState.DISCONNECTED) R.string.connect else R.string.disconnect
         )
         binding.connectButton.isEnabled = state.link != LinkState.CONNECTING
 
-        binding.lampSwitch.isChecked = state.lamp == true
-        binding.lampSwitch.isEnabled = connected && !state.lampPending
-        binding.lampPending.visibility = if (state.lampPending) View.VISIBLE else View.INVISIBLE
+        renderPlate(
+            binding.lampPlate, binding.lampIcon, binding.lampName, binding.lampState,
+            R.string.lamp, state.lamp, state.lampPending, connected,
+            R.color.lamp_on_bg, R.color.lamp_on_ink, R.color.bulb_on,
+        )
+        binding.lampGlow.visibility = if (state.lamp == true) View.VISIBLE else View.INVISIBLE
 
-        binding.plugSwitch.isChecked = state.plug == true
-        binding.plugSwitch.isEnabled = connected && !state.plugPending
-        binding.plugPending.visibility = if (state.plugPending) View.VISIBLE else View.INVISIBLE
+        renderPlate(
+            binding.plugPlate, binding.plugIcon, binding.plugName, binding.plugState,
+            R.string.plug, state.plug, state.plugPending, connected,
+            R.color.plug_on_bg, R.color.plug_on_ink, R.color.plug_on_ink,
+        )
+
+        binding.temperatureValue.text = state.temperature ?: getString(R.string.unknown)
+        binding.temperatureValue.setTextColor(color(if (state.alarm) R.color.alert else R.color.ink))
+        binding.temperatureGauge.temperatureTenths = state.temperatureTenths
+        val shownLimit = limitDraft ?: state.limit
+        binding.temperatureGauge.limit = shownLimit
+        binding.temperatureGauge.alarm = state.alarm
+
+        binding.limitDraft.text = getString(R.string.limit_value, shownLimit)
+        binding.setLimitButton.isEnabled = limitDraft != null && limitDraft != state.limit
 
         binding.doorValue.text = getString(
             when (state.doorOpen) {
@@ -201,18 +230,84 @@ class MainActivity : AppCompatActivity() {
                 null -> R.string.unknown
             }
         )
-        binding.temperatureValue.text =
-            state.temperature?.let { getString(R.string.temperature_value, it) } ?: getString(R.string.unknown)
+        binding.doorIcon.imageTintList = tint(if (state.doorOpen == true) R.color.ink else R.color.ink_muted)
 
-        binding.limitCurrent.text = getString(R.string.limit_current, state.limit)
         binding.alarmBanner.visibility = if (state.alarm) View.VISIBLE else View.GONE
         if (!state.alarm) alarmDialog?.dismiss()
     }
 
-    private fun submitLimit() {
-        viewModel.setLimit(binding.limitInput.text?.toString().orEmpty())
-        binding.limitInput.clearFocus()
+    /** One switch plate: plain when off or unknown, filled in its own colour when on. */
+    private fun renderPlate(
+        plate: MaterialCardView,
+        icon: ImageView,
+        name: TextView,
+        stateText: TextView,
+        nameRes: Int,
+        on: Boolean?,
+        pending: Boolean,
+        connected: Boolean,
+        @ColorRes onBg: Int,
+        @ColorRes onInk: Int,
+        @ColorRes onIcon: Int,
+    ) {
+        val isOn = on == true
+        plate.setCardBackgroundColor(color(if (isOn) onBg else R.color.plate))
+        plate.strokeColor = color(if (isOn) onBg else R.color.plate_stroke)
+        icon.imageTintList = tint(if (isOn) onIcon else R.color.ink_muted)
+        name.setTextColor(color(if (isOn) onInk else R.color.ink_muted))
+        stateText.setTextColor(color(if (isOn) onInk else R.color.ink))
+
+        val stateLabel = getString(
+            when {
+                pending -> R.string.state_switching
+                on == null -> R.string.unknown
+                isOn -> R.string.state_on
+                else -> R.string.state_off
+            }
+        )
+        stateText.text = stateLabel
+        plate.contentDescription = getString(R.string.plate_description, getString(nameRes), stateLabel)
+
+        plate.isEnabled = connected && !pending
+        plate.alpha = when {
+            !connected -> 0.55f
+            pending -> 0.8f
+            else -> 1f
+        }
     }
+
+    // ---- limit --------------------------------------------------------------
+
+    private fun stepLimit(delta: Int) {
+        val base = limitDraft ?: viewModel.state.value?.limit ?: Protocol.DEFAULT_LIMIT
+        limitDraft = (base + delta).coerceIn(Protocol.LIMIT_MIN, Protocol.LIMIT_MAX)
+        viewModel.state.value?.let(::render)
+    }
+
+    /** Typing a value sets it at once, like tapping "Set limit". */
+    private fun showLimitDialog() {
+        val input = TextInputEditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText((limitDraft ?: viewModel.state.value?.limit ?: Protocol.DEFAULT_LIMIT).toString())
+            selectAll()
+        }
+        val margin = (20 * resources.displayMetrics.density).toInt()
+        val container = FrameLayout(this).apply {
+            setPadding(margin, margin / 2, margin, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.limit_dialog_title)
+            .setView(container)
+            .setPositiveButton(R.string.set_limit) { _, _ ->
+                limitDraft = null
+                viewModel.setLimit(input.text?.toString().orEmpty())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    // ---- small helpers ------------------------------------------------------
 
     /** REQ-LIM-03: a dialog on top of the red banner, so the alert is not missed. */
     private fun showAlarmDialog() {
@@ -234,7 +329,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun color(@ColorRes res: Int): Int = ContextCompat.getColor(this, res)
+
+    private fun tint(@ColorRes res: Int): ColorStateList = ColorStateList.valueOf(color(res))
+
     private fun toast(text: String) {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+    }
+
+    private companion object {
+        const val KEY_LIMIT_DRAFT = "limit_draft"
     }
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Soft halo behind the bulb when the lamp relay is on. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <gradient
+        android:centerColor="@color/glow_center"
+        android:endColor="@color/glow_edge"
+        android:gradientRadius="50%"
+        android:startColor="@color/glow_center"
+        android:type="radial" />
+</shape>

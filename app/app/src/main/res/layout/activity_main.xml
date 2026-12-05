@@ -1,38 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Wall-panel layout: header, lamp and plug switch plates, temperature with
+     its limit gauge, door, door log timeline. The root receives the system bar
+     insets as padding; the inner column keeps its own 20dp margin. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:clipToPadding="false"
     tools:context=".MainActivity">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="20dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="24dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
-
-        <!-- Connection -->
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/connectionStatus"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
-                tools:text="Connected to HC-05" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/app_name"
+                    android:textAppearance="@style/TextAppearance.HomeControl.Title" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/connectionDot"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_dot"
+                        android:backgroundTint="@color/ink_muted" />
+
+                    <TextView
+                        android:id="@+id/connectionStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.HomeControl.Label"
+                        tools:text="Connected to HC-05" />
+                </LinearLayout>
+            </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/connectButton"
@@ -46,189 +72,292 @@
             android:id="@+id/alarmBanner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@color/alarm_background"
-            android:padding="12dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_banner"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp"
             android:text="@string/alarm_banner"
-            android:textColor="@color/alarm_text"
-            android:textStyle="bold"
+            android:textAppearance="@style/TextAppearance.HomeControl.Section"
+            android:textColor="@color/alert"
             android:visibility="gone"
             tools:visibility="visible" />
 
-        <!-- Lamp and plug (REQ-APP-01) -->
+        <!-- Lamp and plug switch plates (REQ-APP-01) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:gravity="center_vertical"
+            android:layout_marginTop="20dp"
             android:orientation="horizontal">
 
-            <TextView
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/lampPlate"
+                style="@style/Widget.HomeControl.Plate"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="176dp"
+                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:text="@string/lamp"
-                android:textAppearance="?attr/textAppearanceTitleMedium" />
+                android:checkable="false"
+                android:clickable="true"
+                android:focusable="true">
 
-            <ProgressBar
-                android:id="@+id/lampPending"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:visibility="invisible" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:padding="18dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/lampSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/lamp"
-                android:enabled="false" />
-        </LinearLayout>
+                    <FrameLayout
+                        android:layout_width="64dp"
+                        android:layout_height="64dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+                        <View
+                            android:id="@+id/lampGlow"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_glow"
+                            android:visibility="invisible" />
 
-            <TextView
+                        <ImageView
+                            android:id="@+id/lampIcon"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_bulb"
+                            app:tint="@color/ink_muted" />
+                    </FrameLayout>
+
+                    <Space
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/lampName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lamp"
+                        android:textAppearance="@style/TextAppearance.HomeControl.Label" />
+
+                    <TextView
+                        android:id="@+id/lampState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.HomeControl.State"
+                        tools:text="On" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/plugPlate"
+                style="@style/Widget.HomeControl.Plate"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="176dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="@string/plug"
-                android:textAppearance="?attr/textAppearanceTitleMedium" />
+                android:checkable="false"
+                android:clickable="true"
+                android:focusable="true">
 
-            <ProgressBar
-                android:id="@+id/plugPending"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:visibility="invisible" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:padding="18dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/plugSwitch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/plug"
-                android:enabled="false" />
+                    <FrameLayout
+                        android:layout_width="64dp"
+                        android:layout_height="64dp">
+
+                        <ImageView
+                            android:id="@+id/plugIcon"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_plug"
+                            app:tint="@color/ink_muted" />
+                    </FrameLayout>
+
+                    <Space
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
+                    <TextView
+                        android:id="@+id/plugName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/plug"
+                        android:textAppearance="@style/TextAppearance.HomeControl.Label" />
+
+                    <TextView
+                        android:id="@+id/plugState"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="@style/TextAppearance.HomeControl.State"
+                        tools:text="Off" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:paddingHorizontal="4dp"
             android:text="@string/lamp_note"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
+            android:textAppearance="@style/TextAppearance.HomeControl.Label"
+            android:textSize="12sp" />
 
-        <!-- Door and temperature (REQ-APP-02, REQ-APP-03) -->
-        <LinearLayout
-            android:layout_width="match_parent"
+        <!-- Temperature and limit (REQ-APP-03, REQ-APP-04) -->
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="28dp"
+            android:text="@string/temperature"
+            android:textAppearance="@style/TextAppearance.HomeControl.Section" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:baselineAligned="true"
             android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/temperatureValue"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:textAppearance="@style/TextAppearance.HomeControl.Reading"
+                tools:text="27.5" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/door"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-                <TextView
-                    android:id="@+id/doorValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                    tools:text="Closed" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/temperatureUnit"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/temperature"
-                    android:textAppearance="?attr/textAppearanceLabelLarge" />
-
-                <TextView
-                    android:id="@+id/temperatureValue"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                    tools:text="27.5 °C" />
-            </LinearLayout>
+                android:layout_marginStart="4dp"
+                android:text="@string/celsius"
+                android:textAppearance="@style/TextAppearance.HomeControl.State"
+                android:textColor="@color/ink_muted" />
         </LinearLayout>
 
-        <!-- Limit (REQ-APP-04) -->
+        <com.cse322.homecontrol.TempGauge
+            android:id="@+id/temperatureGauge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="12dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="0dp"
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="@string/limit_hint">
+                android:layout_marginEnd="12dp"
+                android:text="@string/limit"
+                android:textAppearance="@style/TextAppearance.HomeControl.Label" />
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/limitInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:imeOptions="actionDone"
-                    android:inputType="numberSigned"
-                    android:maxLength="6" />
-            </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/limitMinus"
+                style="@style/Widget.HomeControl.StepButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/limit_decrease"
+                android:text="@string/minus_sign" />
+
+            <TextView
+                android:id="@+id/limitDraft"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackground"
+                android:contentDescription="@string/limit_type_hint"
+                android:gravity="center"
+                android:minWidth="72dp"
+                android:paddingHorizontal="8dp"
+                android:textAppearance="@style/TextAppearance.HomeControl.State"
+                tools:text="30 °C" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/limitPlus"
+                style="@style/Widget.HomeControl.StepButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:contentDescription="@string/limit_increase"
+                android:text="@string/plus_sign" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/setLimitButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:enabled="false"
                 android:text="@string/set_limit" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/limitCurrent"
-            android:layout_width="wrap_content"
+        <!-- Door (REQ-APP-02) -->
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceBodyMedium"
-            tools:text="Current limit: 30 °C" />
+            android:layout_marginTop="28dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/doorIcon"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="12dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_door"
+                app:tint="@color/ink_muted" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/door"
+                android:textAppearance="@style/TextAppearance.HomeControl.Section" />
+
+            <TextView
+                android:id="@+id/doorValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.HomeControl.State"
+                tools:text="Closed" />
+        </LinearLayout>
 
         <!-- Door log (REQ-APP-05) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="28dp"
             android:text="@string/door_log"
-            android:textAppearance="?attr/textAppearanceTitleMedium" />
+            android:textAppearance="@style/TextAppearance.HomeControl.Section" />
 
         <TextView
             android:id="@+id/doorLogEmpty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="6dp"
             android:text="@string/door_log_empty"
-            android:textAppearance="?attr/textAppearanceBodyMedium" />
+            android:textAppearance="@style/TextAppearance.HomeControl.Label" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/doorLogList"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:nestedScrollingEnabled="false"
+            tools:itemCount="3"
             tools:listitem="@layout/item_door_log" />
     </LinearLayout>
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

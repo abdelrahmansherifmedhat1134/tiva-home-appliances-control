@@ -1,4 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.HomeControl" parent="Theme.Material3.DayNight.NoActionBar" />
+    <style name="Theme.HomeControl" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/accent</item>
+        <item name="colorOnPrimary">@color/on_accent</item>
+        <item name="colorSurface">@color/plate</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/ink_muted</item>
+        <item name="colorOutline">@color/plate_stroke</item>
+        <item name="android:colorBackground">@color/panel_bg</item>
+        <item name="android:windowBackground">@color/panel_bg</item>
+    </style>
+
+    <!-- Barlow Semi Condensed: the lettering of electrical panel labels.
+         Used for headings, states and numbers; small text keeps the system font. -->
+    <style name="TextAppearance.HomeControl.Title" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:textSize">30sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="TextAppearance.HomeControl.Section" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="TextAppearance.HomeControl.State" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/barlow_semicondensed_medium</item>
+        <item name="android:fontFamily">@font/barlow_semicondensed_medium</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+
+    <style name="TextAppearance.HomeControl.Reading" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:fontFamily">@font/barlow_semicondensed_semibold</item>
+        <item name="android:textSize">64sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TextAppearance.HomeControl.Label" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/ink_muted</item>
+    </style>
+
+    <style name="Widget.HomeControl.Plate" parent="Widget.Material3.CardView.Outlined">
+        <item name="cardCornerRadius">28dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeColor">@color/plate_stroke</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="cardBackgroundColor">@color/plate</item>
+    </style>
+
+    <style name="Widget.HomeControl.StepButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="strokeColor">@color/plate_stroke</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
 </resources>

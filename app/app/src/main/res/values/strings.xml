@@ -14,24 +14,36 @@
 
     <string name="lamp">Lamp</string>
     <string name="plug">Plug</string>
-    <string name="lamp_note">The switches show the relay state. The lamp can also be lit by its wall switch.</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="state_switching">Switching…</string>
+    <string name="plate_description">%1$s, %2$s. Tap to switch.</string>
+    <string name="lamp_note">Lamp and plug show the relay state. The wall switch can also light the lamp.</string>
     <string name="door">Door</string>
     <string name="door_open">Open</string>
     <string name="door_closed">Closed</string>
     <string name="temperature">Temperature</string>
-    <string name="temperature_value">%1$s °C</string>
+    <string name="celsius">°C</string>
     <string name="unknown">--</string>
+    <string name="gauge_limit_label">limit %1$d°</string>
+    <string name="gauge_description">Temperature %1$s °C, limit %2$d °C</string>
 
-    <string name="limit_hint">Temperature limit (°C)</string>
-    <string name="set_limit">Set</string>
-    <string name="limit_current">Current limit: %1$d °C</string>
+    <string name="limit">Limit</string>
+    <string name="limit_value">%1$d °C</string>
+    <string name="limit_decrease">Lower the limit by 1 degree</string>
+    <string name="limit_increase">Raise the limit by 1 degree</string>
+    <string name="limit_type_hint">Limit. Tap to type a value.</string>
+    <string name="limit_dialog_title">Temperature limit (°C)</string>
+    <string name="minus_sign">−</string>
+    <string name="plus_sign">+</string>
+    <string name="set_limit">Set limit</string>
 
     <string name="alarm_banner">Temperature is above the limit</string>
     <string name="alarm_title">Temperature alert</string>
     <string name="alarm_message">The temperature is %1$s °C, above your limit of %2$d °C.</string>
 
     <string name="door_log">Door log</string>
-    <string name="door_log_empty">No door changes yet.</string>
+    <string name="door_log_empty">Door changes appear here with the time they happened.</string>
     <string name="log_opened">Opened</string>
     <string name="log_closed">Closed</string>
 
