@@ -120,16 +120,18 @@ Door debounce (in `DOORSW`): the raw pin is sampled every 10 ms; the stable stat
 
 ### 4.3 SERVICE
 
-| Module | Responsibility | Main API (draft) |
+SERVICE modules are pure C with no hardware access and no standard-library dependencies; configuration constants live in each module's `_cfg.h` (`FMT` has no `_cfg.h`).
+
+| Module | Responsibility | Main API |
 |---|---|---|
-| `SCHED` | Periodic task timing from the tick value given by `main` | `SCHED_voidInit(now)`, `SCHED_u8IsDue(task, now)` |
-| `CMD` | Assemble received bytes into lines; parse a line into a command | `CMD_voidInit()`, `CMD_u8PutChar(ch)` → `CMD_LINE_READY` when a line is complete, `CMD_voidParse(*cmd)` |
-| `MAVG` | Moving average of the last N `s16` values | `MAVG_voidInit(*avg)`, `MAVG_voidAdd(*avg, value)`, `MAVG_s16Get(*avg)` |
-| `FMT` | Numbers to text, no `printf` | `FMT_u8S16ToText(value, *buf)`, `FMT_u8TempX10ToText(value, *buf)` ("27.5", "-0.3", "0.0") |
+| `SCHED` | Periodic task timing from the tick value given by `main` (`SCHED_TASK_10MS` = 10 ms, `SCHED_TASK_100MS` = 100 ms, `SCHED_TASK_1S` = 1000 ms) | `SCHED_voidInit(now)`, `SCHED_u8IsDue(task, now)` → `SCHED_DUE / SCHED_NOT_DUE` |
+| `CMD` | Assemble received bytes into lines (`CMD_LINE_SIZE` = 32, max 31 chars + `0`); parse a line into a command | `CMD_voidInit()`, `CMD_u8PutChar(ch)` → `CMD_NO_LINE / CMD_LINE_READY`, `CMD_voidParse(*cmd)` (`CMD_t`) |
+| `MAVG` | Moving average of the last `MAVG_WINDOW_SIZE` (10) `s16` values | `MAVG_voidInit(*avg)`, `MAVG_voidAdd(*avg, value)`, `MAVG_s16Get(*avg)` (0 when empty), `MAVG_u8GetCount(*avg)` |
+| `FMT` | Signed 16-bit and tenths-of-degree numbers to text, no `printf` (`FMT_S16_BUF_SIZE` = 7, `FMT_TEMP_BUF_SIZE` = 8) | `FMT_u8S16ToText(value, *buf)` → length, `FMT_u8TempX10ToText(value, *buf)` → length ("27.5", "-0.4", "0.0") |
 
-`SCHED`: for each task, `if ((now - last) >= period) { last += period; return 1; }`. Unsigned subtraction handles the 32-bit tick wrap (49.7 days). `last += period` keeps the 1 s report on a steady grid.
+`SCHED`: for each valid task (`task < SCHED_TASK_COUNT`), `if ((now - last) >= period) { last += period; return SCHED_DUE; }` (otherwise `SCHED_NOT_DUE`; invalid task indices also return `SCHED_NOT_DUE`). Unsigned subtraction handles the 32-bit tick wrap (49.7 days). `last += period` keeps the 1 s report on a steady grid and returns one `SCHED_DUE` per missed period if the loop was late (decision 30).
 
-`CMD` output: a structure `{ type, value, text }`: `type` ∈ `CMD_LAMP, CMD_PLUG, CMD_LIMIT, CMD_STATUS, CMD_INVALID`, `value` the number, `text` the received line (for the `ACK:` echo). Grammar and limits: `uart_protocol.md` §4.
+`CMD` output: `CMD_t` `{ u8Type, s16Value, acText[CMD_LINE_SIZE] }`: `u8Type` ∈ `CMD_LAMP, CMD_PLUG, CMD_LIMIT, CMD_STATUS, CMD_INVALID`, `s16Value` the number (`0/1` for `LAMP`/`PLUG`, limit for `LIMIT`), `acText` a copy of the received line without `\r` (for the `ACK:` echo after the internal buffer is reused, decision 32). If `CMD_u8PutChar` is called while a ready line has not been parsed yet, the unparsed line is dropped first (decision 33). `LIMIT:` accepts leading zeros within 1–5 digits and `s16` range (decision 31). Grammar and limits: `uart_protocol.md` §4.
 
 ### 4.4 APP
 
@@ -290,6 +292,7 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 |---|---|---|---|---|
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
+| `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
 | `app` | 456 B | 648 B | 2 084 B | `main.c` is still the Phase 0 placeholder; the linker drops the unused MCAL and HAL code. Replaced after the Phase 3 build. |
 
 Planned RAM for the application (to be confirmed by the Phase 3 map file):
@@ -310,7 +313,7 @@ Flash: < 16 KB of 256 KB expected. Text constants are `const` (flash). The vecto
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–29 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–33 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -343,3 +346,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–29 are decisions thi
 | 27 | LM35 blocking read | `LM35_u8ReadBlocking(*s16)`: at most `LM35_BLOCKING_MAX_POLLS` (20 000) polls, returns `LM35_OK` or `LM35_TIMEOUT` | A status instead of a fallback temperature, so `CLIMATE` cannot mistake a failed ADC for a real reading. One conversion takes about 16 µs; the bound is several ms. |
 | 28 | Open-drain relay start | `GPIO_voidSetPinOpenDrain` before `GPIO_voidInitOutputPin`; open-drain allowed only with `RELAY_ACTIVE_LEVEL = GPIO_LOW` (`#error` otherwise) | [DS] §10.3 sets ODR before DEN; the pin is an undriven input at that moment, so SYS-02 still holds. Open-drain can only pull low, so it cannot switch an active-high module on. |
 | 29 | Relay state owner | `RELAY` has no getter; `APPLIANCE` keeps the commanded state | One owner per datum (Section 7). The state is the relay's, not the lamp's (LMP-02). |
+| 30 | `SCHED` catch-up | A late loop gets one `SCHED_DUE` per missed period (`last += period`) | Keeps the 1 s `TEMP:` report on a fixed grid and avoids dropping scheduled ticks. |
+| 31 | `LIMIT` leading zeros | Leading zeros accepted (`LIMIT:007` = 7, `LIMIT:-0` = 0); `ACK:` echoes the text as received | Consistent with `uart_protocol.md` §2.2 and §3 (1–5 digits). |
+| 32 | `CMD_t` text copy | `CMD_t` carries a copy of the line (`acText`), so `PROTO` can echo it after the buffer is reused | Keeps `CMD`'s internal buffer independent of `PROTO` reply queuing. |
+| 33 | Unparsed ready line | A ready line that was not parsed is dropped when the next byte arrives | Prevents stale data from corrupting the next line if `CMD_voidParse` is skipped. |
