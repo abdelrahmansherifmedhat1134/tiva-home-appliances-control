@@ -18,7 +18,6 @@
 -Ilib/HAL/LED
 -Ilib/HAL/RELAY
 -Ilib/HAL/DOORSW
--Ilib/HAL/LAMPSW
 -Ilib/HAL/LM35
 -Ilib/HAL/BT
 -Ilib/HAL/LCD

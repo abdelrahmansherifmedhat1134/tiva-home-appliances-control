@@ -24,7 +24,7 @@ The board connects a phone (over an HC-05 Bluetooth module) to two relays, a doo
             +-------------------------------------------------------------+
   SERVICE   |  SCHED    CMD    MAVG    FMT                                 |   (hardware-free)
             +-------------------------------------------------------------+
-  HAL       |  RELAY    DOORSW    LAMPSW    LM35    LED    BT    LCD       |
+  HAL       |  RELAY    DOORSW    LM35    LED    BT    LCD                 |
             +-------------------------------------------------------------+
   MCAL      |  CLK   GPIO   UART   ADC   SYSTICK   NVIC                    |   (only layer with registers)
             +-------------------------------------------------------------+
@@ -104,7 +104,6 @@ HAL modules call only MCAL and `lib/Common`; none includes the register header. 
 |---|---|---|
 | `RELAY` | PA2 (lamp), PA3 (plug), active level (`RELAY_ACTIVE_LEVEL`, default `GPIO_LOW`), drive mode (`RELAY_DRIVE_OPEN_DRAIN`, default 0); invalid values stop the build (`#error`) | `RELAY_voidInit()`, `RELAY_voidSet(RELAY_LAMP/RELAY_PLUG, RELAY_ON/RELAY_OFF)` (any other state value = OFF; unknown id ignored) |
 | `DOORSW` | PA4, internal pull-up, closed level (`DOORSW_CLOSED_LEVEL`, default `GPIO_LOW`), debounce (`DOORSW_STABLE_COUNT` = 3) | `DOORSW_voidInit()`, `DOORSW_voidUpdate()` (every 10 ms), `DOORSW_u8GetState()` → `DOORSW_UNKNOWN/OPEN/CLOSED` |
-| `LAMPSW` | manual lamp switch (low voltage) on PA7 (J1.10), internal pull-up, closed level (`LAMPSW_CLOSED_LEVEL`, default `GPIO_LOW`), debounce (`LAMPSW_STABLE_COUNT` = 3); same scheme as `DOORSW` (decision 47) | `LAMPSW_voidInit()`, `LAMPSW_voidUpdate()` (every 10 ms, called by `APPLIANCE_voidTask`), `LAMPSW_u8GetState()` → `LAMPSW_UNKNOWN/OPEN/CLOSED` |
 | `LM35` | ADC0/AIN0 (through `ADC_voidInit`), mV per count, conversion to tenths of °C | `LM35_voidInit()`, `LM35_voidStartSample()`, `LM35_u8GetTempX10(*s16)` → `LM35_OK / LM35_BUSY / LM35_NO_SAMPLE / LM35_INVALID`, `LM35_u8ReadBlocking(*s16)` (init only, at most `LM35_BLOCKING_MAX_POLLS` polls) → `LM35_OK / LM35_TIMEOUT / LM35_INVALID` |
 | `LED` | PF1/PF2/PF3, on level (`LED_ON_LEVEL`) | `LED_voidInit()`, `LED_voidSet(LED_RED/GREEN/BLUE, LED_ON/LED_OFF)`, `LED_voidToggle(color)` |
 | `BT` | UART1 (`BT_UART_CHANNEL`), 9600 baud (`UART_cfg.h`), newline, longest line (`BT_LINE_MAX` = 48) | `BT_voidInit()`, `BT_u8ReadByte(*byte)` → `BT_OK / BT_NO_DATA / BT_INVALID`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) → `BT_OK / BT_BUSY / BT_TOO_LONG / BT_INVALID` |
@@ -141,7 +140,7 @@ SERVICE modules are pure C with no hardware access and no standard-library depen
 
 | Module | Owns | Calls | Main API |
 |---|---|---|---|
-| `APPLIANCE` | lamp and plug relay states; lamp = app command XOR manual switch (decision 47) | `RELAY`, `LAMPSW` | `APPLIANCE_voidInit()`, `APPLIANCE_voidTask()` (every 10 ms, before `PROTO`), `APPLIANCE_voidSetLamp(state)`, `APPLIANCE_voidSetPlug(state)`, `APPLIANCE_u8GetLamp()`, `APPLIANCE_u8GetPlug()`, `APPLIANCE_u8GetLampEvent(*state)` → 1 when the switch changed the lamp |
+| `APPLIANCE` | lamp and plug relay states | `RELAY` | `APPLIANCE_voidInit()`, `APPLIANCE_voidSetLamp(state)`, `APPLIANCE_voidSetPlug(state)`, `APPLIANCE_u8GetLamp()`, `APPLIANCE_u8GetPlug()` |
 | `DOOR` | last reported door state, door-change event FIFO (`DOOR_EVENT_QUEUE_SIZE` = 4) | `DOORSW` | `DOOR_voidInit()`, `DOOR_voidTask()`, `DOOR_u8GetState()`, `DOOR_u8GetEvent(*state)` |
 | `CLIMATE` | temperature average (`MAVG_WINDOW_SIZE` = 10), limit (`CLIMATE_DEFAULT_LIMIT_C` = 30), alarm state, alarm-change event | `LM35`, `MAVG` | `CLIMATE_voidInit()`, `CLIMATE_voidSampleTask()`, `CLIMATE_voidSecondTask()`, `CLIMATE_voidSetLimit(limitC)`, `CLIMATE_s16GetTempX10()`, `CLIMATE_s16GetLimit()`, `CLIMATE_u8GetAlarm()`, `CLIMATE_u8GetAlarmEvent(*alarm)`, `CLIMATE_u8IsAboveLimit(tempX10, limitC)` |
 | `PROTO` | Bluetooth link: line input, command dispatch, all messages to the phone (`PROTO_LINE_MAX` = 40, `PROTO_MAX_BYTES_PER_PASS` = 64) | `BT`, `LED`, `CMD`, `FMT`, `APPLIANCE`, `DOOR`, `CLIMATE` | `PROTO_voidInit()`, `PROTO_voidTask()`, `PROTO_voidSecondTask()` |
@@ -194,12 +193,12 @@ RESET
   -> NVIC_voidDisableGlobal  (PRIMASK = 0 after reset: no interrupt before init is done)
   -> CLK_voidInit            (MOSC 16 MHz, Section 3)
   -> RELAY_voidInit          (both relay pins start driving OFF: GPIO_voidInitOutputPin, SYS-02)
-  -> LED, DOORSW, LAMPSW, LM35 (ADC), BT (UART1), LCD init  (LCD: pins low, start-up state machine armed; nothing waits)
+  -> LED, DOORSW, LM35 (ADC), BT (UART1), LCD init  (LCD: pins low, start-up state machine armed; nothing waits)
   -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO, DISPLAY init
   -> SYSTICK_voidInit, SCHED_voidInit(SYSTICK_u32GetTick()), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
   -> LOOP forever:
         now = SYSTICK_u32GetTick()
-        if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); APPLIANCE_voidTask(); PROTO_voidTask(); LCD_voidTask()
+        if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); PROTO_voidTask(); LCD_voidTask()
         if SCHED_u8IsDue(100 ms) : CLIMATE_voidSampleTask()
         if SCHED_u8IsDue(1 s)    : CLIMATE_voidSecondTask(); PROTO_voidSecondTask(); DISPLAY_voidSecondTask()
 ```
@@ -213,15 +212,7 @@ RESET
 | ON | set OFF | `RELAY_voidSet(id, OFF)` | OFF |
 | OFF / ON | set to the same state | write the relay again (harmless) | unchanged |
 
-Lamp only — manual switch XOR app command (LMP-02, decision 47). The lamp relay is the only path to the lamp, so the lamp state is the real lamp state.
-
-| State | Event (debounced position from `LAMPSW`, each 10 ms) | Action | Next |
-|---|---|---|---|
-| switch reference UNKNOWN (reset) | first OPEN / CLOSED | store it as the reference; lamp unchanged (stays OFF, SYS-02) | reference known |
-| lamp OFF / ON | position ≠ reference | reference = position; toggle the lamp relay; raise lamp event | lamp ON / OFF |
-| lamp OFF / ON | `LAMP:x` from the app | set the lamp to x (the next flip toggles it again) | x |
-
-Written as XOR: lamp = A XOR S, with S the switch position and A the app's share; `LAMP:x` sets A = x XOR S, so the lamp always follows the last action of either side. `PROTO` reports a lamp event as `LAMP:1` / `LAMP:0` (the line of the `STATUS?` reply), so the app's switch follows a flip of the wall switch.
+The state is the **relay** state (LMP-02: the manual switch can light the lamp while the relay is OFF).
 
 ### 6.3 `DOORSW` (HAL) — debounce
 
@@ -282,7 +273,6 @@ up to PROTO_MAX_BYTES_PER_PASS (64) bytes while BT has a byte:
                   if CLIMATE_u8GetAlarmEvent(&alarm): send ALARM:x  (decision 38)
         STATUS -> set status-pending flag
         INVALID-> nothing
-if APPLIANCE_u8GetLampEvent(&lamp):   send LAMP:x  (wall switch flipped, decision 47)
 while DOOR_u8GetEvent(&state):        send DOOR:OPEN | DOOR:CLOSED
 if CLIMATE_u8GetAlarmEvent(&alarm):   send ALARM:x
 if status pending and DOOR_u8GetState() != DOOR_STATE_UNKNOWN:      (decision 35)
@@ -317,9 +307,7 @@ The three `0x3` nibbles bring the LCD to a known state from any state, so the se
 |---|---|---|---|---|
 | tick | SYSTICK | `volatile u32` | `SysTick_Handler` | `main` |
 | UART RX/TX rings | UART | `RINGBUF` per channel | handler / loop (one side each) | loop / handler |
-| lamp, plug state | APPLIANCE | `u8` | PROTO (via setters), `APPLIANCE_voidTask` (lamp toggle) | PROTO |
-| debounced manual lamp switch | LAMPSW | `u8` | `LAMPSW_voidUpdate` | APPLIANCE |
-| switch reference, lamp event | APPLIANCE | `u8` | `APPLIANCE_voidTask` | PROTO (event) |
+| lamp, plug state | APPLIANCE | `u8` | PROTO (via setters) | PROTO |
 | debounced door state | DOORSW | `u8` | `DOORSW_voidUpdate` | DOOR |
 | door event queue | DOOR | `u8[4]` | DOOR | PROTO |
 | temperature window, average | CLIMATE | `MAVG`, `s16` | CLIMATE | PROTO |
@@ -339,12 +327,12 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_lcd` | 5 503 B | 2 817 B | 2 660 B | LCD (bonus) bench test: all HAL and MCAL modules + RINGBUF + test text (unused HAL code dropped by the linker); RAM = 2 048 B stack + 336 B UART rings + LCD buffers (2 × 2 × 16 B) and state + test state |
-| `app_lcd` | 7 244 B | 896 B | 2 596 B | application with the bonus LCD: `app` + `LCD` + `DISPLAY` (`APP_LCD_ENABLE=1`); 8 140 B flash, RAM = `app` + LCD buffers and state + DISPLAY average |
+| `app_lcd` | 6 856 B | 896 B | 2 591 B | application with the bonus LCD: `app` + `LCD` + `DISPLAY` (`APP_LCD_ENABLE=1`); 7 752 B flash, RAM = `app` + LCD buffers and state + DISPLAY average |
 | `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
-| `test_app` | 8 199 B | 4 081 B | 2 686 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
-| `app` | 5 916 B | 836 B | 2 522 B | integrated application (`main.c`, APP, SERVICE, HAL, MCAL, RINGBUF), with the lamp XOR (decision 47); 6 752 B flash total, RAM = 2 048 B stack + 336 B UART rings + 138 B ring descriptors and module state |
+| `test_app` | 8 111 B | 4 081 B | 2 684 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
+| `app` | 5 528 B | 836 B | 2 517 B | integrated application (`main.c`, APP, SERVICE, HAL, MCAL, RINGBUF); 6 364 B flash total, RAM = 2 048 B stack + 336 B UART rings + 133 B ring descriptors and module state |
 
-Confirmed against `firmware/build/app/List/app.map`: actual flash is 6 752 B (6.59 KB of 256 KB, within the < 16 KB target) and actual RAM is 2 522 B (2.46 KB of 32 KB, within the < 2.6 KB budget):
+Confirmed against `firmware/build/app/List/app.map`: actual flash is 6 364 B (6.21 KB of 256 KB, within the < 16 KB target) and actual RAM is 2 517 B (2.46 KB of 32 KB, within the < 2.6 KB budget):
 
 | Item | Planned RAM (bytes) |
 |---|---|
@@ -354,9 +342,9 @@ Confirmed against `firmware/build/app/List/app.map`: actual flash is 6 752 B (6.
 | MAVG window (10 × `s16`) + state | ~30 |
 | Other module state & ring descriptors | < 72 |
 | Stack (linker file) | 2048 |
-| **Planned / Actual Total** | **< 2.6 KB / 2 522 B of 32 KB** |
+| **Planned / Actual Total** | **< 2.6 KB / 2 517 B of 32 KB** |
 
-Flash: 6 752 B actual (< 16 KB of 256 KB planned). Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
+Flash: 6 364 B actual (< 16 KB of 256 KB planned). Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
 
 LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B of RAM); `DISPLAY` keeps no buffer of its own beyond 17-byte locals. Both stay well inside the budget; the figures of this section are updated from the map files once `LCD` and `DISPLAY` are built.
 
@@ -364,7 +352,7 @@ LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B o
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–46 belong to the LCD bonus; 47 is the team's lamp XOR change. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–46 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -396,7 +384,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 26 | BT whole-line send | Text + `\n` built in one bounded local buffer (`BT_LINE_MAX` = 48), queued with one `UART_u8SendString` | One call is all-or-nothing, so a line can never lose its `\n`. The longest protocol line (`ACK:` + 31 characters) is 35. Alternative not used: check `UART_u8GetTxFree` ≥ length + 1, then two calls. |
 | 27 | LM35 blocking read | `LM35_u8ReadBlocking(*s16)`: at most `LM35_BLOCKING_MAX_POLLS` (20 000) polls, returns `LM35_OK` or `LM35_TIMEOUT` | A status instead of a fallback temperature, so `CLIMATE` cannot mistake a failed ADC for a real reading. One conversion takes about 16 µs; the bound is several ms. |
 | 28 | Open-drain relay start | `GPIO_voidSetPinOpenDrain` before `GPIO_voidInitOutputPin`; open-drain allowed only with `RELAY_ACTIVE_LEVEL = GPIO_LOW` (`#error` otherwise) | [DS] §10.3 sets ODR before DEN; the pin is an undriven input at that moment, so SYS-02 still holds. Open-drain can only pull low, so it cannot switch an active-high module on. |
-| 29 | Relay state owner | `RELAY` has no getter; `APPLIANCE` keeps the commanded state | One owner per datum (Section 7). Since decision 47 the lamp relay is the only path to the lamp, so the lamp state is also the lamp's. |
+| 29 | Relay state owner | `RELAY` has no getter; `APPLIANCE` keeps the commanded state | One owner per datum (Section 7). The state is the relay's, not the lamp's (LMP-02). |
 | 30 | `SCHED` catch-up | A late loop gets one `SCHED_DUE` per missed period (`last += period`) | Keeps the 1 s `TEMP:` report on a fixed grid and avoids dropping scheduled ticks. |
 | 31 | `LIMIT` leading zeros | Leading zeros accepted (`LIMIT:007` = 7, `LIMIT:-0` = 0); `ACK:` echoes the text as received | Consistent with `uart_protocol.md` §2.2 and §3 (1–5 digits). |
 | 32 | `CMD_t` text copy | `CMD_t` carries a copy of the line (`acText`), so `PROTO` can echo it after the buffer is reused | Keeps `CMD`'s internal buffer independent of `PROTO` reply queuing. |
@@ -414,4 +402,3 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 44 | 3.3 V logic into a 5 V LCD | Drive RS, E, D4–D7 directly. `/* ASSUMPTION */` until T-LCD-01 | HD44780U VIH1 ≥ 2.2 V at 5 V; if the module's controller needs more, add a 74HCT245 at 5 V or use a 3.3 V module; the pins do not change. |
 | 45 | LCD content | Row 1 temperature (same value as `TEMP:`), row 2 limit and `HIGH`/`OK`, written by APP `DISPLAY` (row 1 every 3 s, decision 46; row 2 each second) | The bonus asks for the temperature; the limit and alarm already exist in `CLIMATE` and fill row 2 at no cost. No Bluetooth message is added or changed. |
 | 46 | LCD temperature refresh | Row 1 shows the average of the last `DISPLAY_TEMP_PERIOD_S` = 3 per-second `TEMP:` values (30 LM35 samples) and changes once per 3 s; row 2 still follows each second | A 0.1 °C wobble of the 1 s average would flick the last digit every second; 3 s keeps the display steady and still follows a change. The alarm on row 2 and the `TEMP:`/`ALARM:` messages keep their 1 s timing. |
-| 47 | Lamp: manual switch XOR app (team change to LMP-02) | The wall switch is a low-voltage contact on PA7 (J1.10, `LAMPSW`, pull-up, 30 ms debounce); the lamp relay alone switches the lamp. Each flip of the switch toggles the lamp, each `LAMP:x` sets it (lamp = A XOR S). The first switch position after reset is a reference only (lamp stays OFF, SYS-02). A toggle made by the switch is reported as `LAMP:x`, the line of the `STATUS?` reply | The brief wires the relay in parallel with the switch (OR): then the app cannot turn the lamp off while the switch is on. XOR lets either side always change the lamp, and the firmware knows the real lamp state. Costs: one pin outside the brief's pin map (PA7, no on-board connection, [UG] Table 2-3) and a `LAMP:x` line sent without a `STATUS?` request; the app already accepts it. Mains wiring changes: `hardware_safety.md`. |
