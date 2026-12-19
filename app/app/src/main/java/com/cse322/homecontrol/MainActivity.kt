@@ -51,6 +51,7 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels()
     private val logAdapter = DoorLogAdapter()
     private var alarmDialog: AlertDialog? = null
+    private val alarmSound = AlarmSound()
 
     /** Limit chosen with the - / + buttons but not sent yet; null = no change. */
     private var limitDraft: Int? = null
@@ -122,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        alarmSound.stop()
         alarmDialog?.dismiss()
         super.onDestroy()
     }
@@ -237,7 +239,10 @@ class MainActivity : AppCompatActivity() {
         binding.doorIcon.imageTintList = tint(if (state.doorOpen == true) R.color.ink else R.color.ink_muted)
 
         binding.alarmBanner.visibility = if (state.alarm) View.VISIBLE else View.GONE
-        if (!state.alarm) alarmDialog?.dismiss()
+        if (!state.alarm) {
+            alarmSound.stop()           // ALARM:0 (or disconnect): silence at once
+            alarmDialog?.dismiss()
+        }
     }
 
     /** One switch plate: plain when off or unknown, filled in its own colour when on. */
@@ -313,14 +318,20 @@ class MainActivity : AppCompatActivity() {
 
     // ---- small helpers ------------------------------------------------------
 
-    /** REQ-LIM-03: a dialog on top of the red banner, so the alert is not missed. */
+    /**
+     * REQ-LIM-03: a dialog on top of the red banner and a loud repeating alarm
+     * tone, so the alert is not missed. "Silence" stops the tone; the banner
+     * stays until the board sends ALARM:0.
+     */
     private fun showAlarmDialog() {
         alarmDialog?.dismiss()
         val state = viewModel.state.value ?: return
+        alarmSound.start()
         alarmDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.alarm_title)
             .setMessage(getString(R.string.alarm_message, state.temperature ?: "?", state.limit))
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(R.string.alarm_silence) { _, _ -> alarmSound.stop() }
+            .setOnDismissListener { alarmSound.stop() }
             .show()
     }
 
