@@ -3,7 +3,7 @@
 Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Abdelrahman Sherif Medhat
 Target: TM4C123GH6PM on the EK-TM4C123GXL LaunchPad (silicon revision 7), IAR EWARM 9.10
-Status: final (matches integrated Phase 3 code).
+Status: final for the required system (matches integrated Phase 3 code). The LCD bonus (HAL `LCD`, APP `DISPLAY`; Sections 4.2, 4.4, 6.8, decisions 40–45) is the design the LCD work builds to.
 
 Related documents: `pin_map.md` (pins and wiring), `uart_protocol.md` (Bluetooth messages), `test_plan.md` (bench tests and traceability), `hardware_safety.md` (mains safety and bring-up), `toolchain.md` (build and flash).
 
@@ -16,15 +16,15 @@ References used in this document:
 
 ## 1. Overview
 
-The board connects a phone (over an HC-05 Bluetooth module) to two relays, a door switch and an LM35 temperature sensor. The firmware is bare-metal, register-level C in four layers. A 1 ms SysTick tick drives a cooperative super-loop; no code waits on hardware after initialisation.
+The board connects a phone (over an HC-05 Bluetooth module) to two relays, a door switch and an LM35 temperature sensor, and shows the temperature on a 16×2 character LCD (bonus). The firmware is bare-metal, register-level C in four layers. A 1 ms SysTick tick drives a cooperative super-loop; no code waits on hardware after initialisation.
 
 ```
             +-------------------------------------------------------------+
-  APP       |  main.c   APPLIANCE   DOOR   CLIMATE   PROTO                |
+  APP       |  main.c   APPLIANCE   DOOR   CLIMATE   PROTO   DISPLAY      |
             +-------------------------------------------------------------+
   SERVICE   |  SCHED    CMD    MAVG    FMT                                 |   (hardware-free)
             +-------------------------------------------------------------+
-  HAL       |  RELAY    DOORSW    LM35    LED    BT                        |
+  HAL       |  RELAY    DOORSW    LM35    LED    BT    LCD                 |
             +-------------------------------------------------------------+
   MCAL      |  CLK   GPIO   UART   ADC   SYSTICK   NVIC                    |   (only layer with registers)
             +-------------------------------------------------------------+
@@ -107,6 +107,7 @@ HAL modules call only MCAL and `lib/Common`; none includes the register header. 
 | `LM35` | ADC0/AIN0 (through `ADC_voidInit`), mV per count, conversion to tenths of °C | `LM35_voidInit()`, `LM35_voidStartSample()`, `LM35_u8GetTempX10(*s16)` → `LM35_OK / LM35_BUSY / LM35_NO_SAMPLE / LM35_INVALID`, `LM35_u8ReadBlocking(*s16)` (init only, at most `LM35_BLOCKING_MAX_POLLS` polls) → `LM35_OK / LM35_TIMEOUT / LM35_INVALID` |
 | `LED` | PF1/PF2/PF3, on level (`LED_ON_LEVEL`) | `LED_voidInit()`, `LED_voidSet(LED_RED/GREEN/BLUE, LED_ON/LED_OFF)`, `LED_voidToggle(color)` |
 | `BT` | UART1 (`BT_UART_CHANNEL`), 9600 baud (`UART_cfg.h`), newline, longest line (`BT_LINE_MAX` = 48) | `BT_voidInit()`, `BT_u8ReadByte(*byte)` → `BT_OK / BT_NO_DATA / BT_INVALID`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) → `BT_OK / BT_BUSY / BT_TOO_LONG / BT_INVALID` |
+| `LCD` (bonus) | 16×2 HD44780-compatible LCD on a 4-bit bus: RS PA5, E PA6, D4–D7 PC4–PC7, RW on GND (`LCD_cfg.h`); size (`LCD_ROWS` = 2, `LCD_COLS` = 16); start-up wait (`LCD_POWER_ON_WAIT_TASKS` = 6 calls); E pulse length (`LCD_E_PULSE_LOOPS`, from `SYSCLK_HZ`) | `LCD_voidInit()`, `LCD_voidTask()` (every 10 ms), `LCD_u8WriteText(row, col, *text)` → `LCD_OK / LCD_INVALID`, `LCD_voidClear()`, `LCD_u8IsReady()` → 1 once the start-up sequence is done |
 
 Changes from the Phase 1 draft: `LED_voidSet` takes the state as a second argument; `LM35_s16ReadBlocking()` became `LM35_u8ReadBlocking(*s16)`, which returns a status instead of a value that could look valid after a timeout (decision 27); the LM35 and BT functions return named status codes. `RELAY` has no state getter: the commanded relay state is owned by `APPLIANCE` (Section 7; decision 29).
 
@@ -117,6 +118,8 @@ BT line output: `BT_u8SendLine` copies the text and its `\n` into one local buff
 LM35 conversion: `temp_x10 = adc × 3300 / 4096` (3.3 V reference, 12 bits, 10 mV/°C → 1 mV = 0.1 °C). The product fits in `u32` (max 4095 × 3300 = 13 513 500). Integer division truncates toward zero (decision 9). Resolution 0.08 °C per count.
 
 Door debounce (in `DOORSW`): the raw pin is sampled every 10 ms; the stable state changes only after `DOORSW_STABLE_COUNT` (3) equal samples that differ from it, i.e. a change is accepted 30 ms after the contact settles.
+
+LCD driver (bonus, LCD-01…04): nothing waits for the display. `LCD_u8WriteText` only copies text into a 2 × 16 *wanted* buffer, clipped at the end of the row (no wrap to the other row); it returns `LCD_INVALID` for a row ≥ 2, a column ≥ 16 or a null pointer. `LCD_voidTask` (every 10 ms) sends at most one byte per call: during start-up, the next step of the HD44780 initialisation (Section 6.8); after it, it compares the wanted buffer with a *shown* buffer and sends either a set-address command (`0x80 | address`, row 0 starts at `0x00`, row 1 at `0x40`) when the next differing cell is not where the LCD cursor is, or that character (the LCD moves its cursor right by itself). A byte is two 4-bit writes (high nibble first); each write sets RS and D4–D7, then raises E for about 1 µs (`LCD_E_PULSE_LOOPS`) and lowers it: this pulse is the only busy-wait (a call takes about 20 µs). The 10 ms between calls is longer than any HD44780 command time (≤ 1.52 ms), so the busy flag is never read and RW stays on GND. A full redraw takes 34 calls (0.34 s); a one-digit temperature change takes two calls.
 
 ### 4.3 SERVICE
 
@@ -141,9 +144,16 @@ SERVICE modules are pure C with no hardware access and no standard-library depen
 | `DOOR` | last reported door state, door-change event FIFO (`DOOR_EVENT_QUEUE_SIZE` = 4) | `DOORSW` | `DOOR_voidInit()`, `DOOR_voidTask()`, `DOOR_u8GetState()`, `DOOR_u8GetEvent(*state)` |
 | `CLIMATE` | temperature average (`MAVG_WINDOW_SIZE` = 10), limit (`CLIMATE_DEFAULT_LIMIT_C` = 30), alarm state, alarm-change event | `LM35`, `MAVG` | `CLIMATE_voidInit()`, `CLIMATE_voidSampleTask()`, `CLIMATE_voidSecondTask()`, `CLIMATE_voidSetLimit(limitC)`, `CLIMATE_s16GetTempX10()`, `CLIMATE_s16GetLimit()`, `CLIMATE_u8GetAlarm()`, `CLIMATE_u8GetAlarmEvent(*alarm)`, `CLIMATE_u8IsAboveLimit(tempX10, limitC)` |
 | `PROTO` | Bluetooth link: line input, command dispatch, all messages to the phone (`PROTO_LINE_MAX` = 40, `PROTO_MAX_BYTES_PER_PASS` = 64) | `BT`, `LED`, `CMD`, `FMT`, `APPLIANCE`, `DOOR`, `CLIMATE` | `PROTO_voidInit()`, `PROTO_voidTask()`, `PROTO_voidSecondTask()` |
+| `DISPLAY` (bonus) | the text of the two LCD rows | `LCD`, `FMT`, `CLIMATE` | `DISPLAY_voidInit()`, `DISPLAY_voidSecondTask()` |
 | `main.c` | init order, super-loop | every module's init and task functions, `SYSTICK_u32GetTick`, `SCHED`, `NVIC` | — |
 
 Only `PROTO` sends on the link; the other APP modules report through get-functions and events that `PROTO` reads (`DOOR_u8GetEvent(*state)`, `CLIMATE_u8GetAlarmEvent(*alarm)`: return 1 once per change).
+
+`DISPLAY` (bonus, LCD-02/03) builds both rows each second, after `CLIMATE_voidSecondTask`, and hands them to `LCD_u8WriteText`; it never sends on the Bluetooth link, so the protocol is unchanged. Each row is padded with spaces to 16 characters, so an old longer text never stays on screen:
+- row 1: `Temp: 27.5` + degree sign + `C`: the same `CLIMATE_s16GetTempX10()` value that `PROTO` sends as `TEMP:` in the same second, formatted by `FMT_u8TempX10ToText`; the degree sign is the LCD ROM code `0xDF` (`DISPLAY_DEGREE_CHAR`, `DISPLAY_cfg.h`);
+- row 2: `Lim:30C` from column 0 (`FMT_u8S16ToText` of `CLIMATE_s16GetLimit()`), and `HIGH` or `  OK` in columns 12–15 from `CLIMATE_u8GetAlarm()`.
+
+`DISPLAY_voidInit` writes `Temp: --.-` and the default limit, shown until the first second. The longest texts fit: `Temp: -3276.8` + `°C` is 15 characters; `Lim:-32768C` is 11.
 
 ---
 
@@ -156,9 +166,11 @@ Only `PROTO` sends on the link; the other APP modules report through get-functio
 | every loop | — | nothing else; the loop only checks the scheduler |
 | 10 ms | `DOOR_voidTask()` | `DOORSW_voidUpdate()`, then compare with the last reported state |
 | 10 ms | `PROTO_voidTask()` | read all received bytes, handle each complete line, then send pending `DOOR:` and `ALARM:` events |
+| 10 ms | `LCD_voidTask()` (bonus) | send at most one byte to the LCD (start-up step, address or character) |
 | 100 ms | `CLIMATE_voidSampleTask()` | take the last LM35 result into the average, start the next conversion |
 | 1 s | `CLIMATE_voidSecondTask()` | compute the average, evaluate the alarm |
 | 1 s | `PROTO_voidSecondTask()` | send `TEMP:xx.x`; toggle the blue LED (heartbeat) |
+| 1 s | `DISPLAY_voidSecondTask()` (bonus) | write the temperature, limit and alarm rows into the LCD buffer |
 
 Periods are named constants in `SCHED_cfg.h` (`SCHED_PERIOD_10MS_MS`, …), sample count and period in `CLIMATE_cfg.h`.
 
@@ -181,14 +193,14 @@ RESET
   -> NVIC_voidDisableGlobal  (PRIMASK = 0 after reset: no interrupt before init is done)
   -> CLK_voidInit            (MOSC 16 MHz, Section 3)
   -> RELAY_voidInit          (both relay pins start driving OFF: GPIO_voidInitOutputPin, SYS-02)
-  -> LED, DOORSW, LM35 (ADC), BT (UART1) init
-  -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO init
+  -> LED, DOORSW, LM35 (ADC), BT (UART1), LCD init  (LCD: pins low, start-up state machine armed; nothing waits)
+  -> APPLIANCE, DOOR, CLIMATE (seeded with one blocking LM35 reading), PROTO, DISPLAY init
   -> SYSTICK_voidInit, SCHED_voidInit(SYSTICK_u32GetTick()), NVIC_voidEnableGlobal  (UART_voidInit has enabled the UART1 IRQ line)
   -> LOOP forever:
         now = SYSTICK_u32GetTick()
-        if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); PROTO_voidTask()
+        if SCHED_u8IsDue(10 ms)  : DOOR_voidTask(); PROTO_voidTask(); LCD_voidTask()
         if SCHED_u8IsDue(100 ms) : CLIMATE_voidSampleTask()
-        if SCHED_u8IsDue(1 s)    : CLIMATE_voidSecondTask(); PROTO_voidSecondTask()
+        if SCHED_u8IsDue(1 s)    : CLIMATE_voidSecondTask(); PROTO_voidSecondTask(); DISPLAY_voidSecondTask()
 ```
 
 ### 6.2 `APPLIANCE` — one machine per relay (lamp, plug)
@@ -271,6 +283,24 @@ Every second: send `TEMP:xx.x`. Because the alarm is evaluated in the 1 s task a
 
 ---
 
+### 6.8 `LCD` (HAL, bonus) — start-up and writer (each 10 ms)
+
+```
+POWER_WAIT : count LCD_POWER_ON_WAIT_TASKS calls (>= 50 ms after init; HD44780 needs >= 40 ms after VDD)
+INIT       : one step per call, from the HD44780U data sheet, "Initializing by Instruction", 4-bit interface:
+               nibble 0x3, nibble 0x3, nibble 0x3, nibble 0x2  (8-bit mode three times, then 4-bit)
+               byte 0x28 (4-bit, 2 lines, 5x8 dots), 0x08 (display off), 0x01 (clear), 0x06 (cursor moves right),
+               0x0C (display on, cursor off)            -> shown buffer = spaces, cursor = row 0 col 0
+READY      : find the first cell (row 0 then row 1, col 0..15) where wanted != shown
+               none                    -> nothing to send
+               cell is not the cursor  -> send 0x80 | address(cell); cursor = cell
+               cell is the cursor      -> send the character (RS = 1); shown = wanted for that cell;
+                                          cursor = next column (after column 15 the cursor is unknown,
+                                          so the next change sends an address first)
+```
+
+The three `0x3` nibbles bring the LCD to a known state from any state, so the sequence also recovers a display that stayed powered through a board reset, even a reset between the two halves of a byte. The 10 ms gaps cover the waits of the sequence (> 4.1 ms after the first nibble, > 100 µs after the second, 1.52 ms for clear).
+
 ## 7. Data ownership
 
 | Data | Owner | Type | Writers | Readers |
@@ -284,6 +314,7 @@ Every second: send `TEMP:xx.x`. Because the alarm is evaluated in the 1 s task a
 | limit | CLIMATE | `s16`, default 30 | PROTO (via setter) | CLIMATE, PROTO |
 | alarm state, event | CLIMATE | `u8` | CLIMATE | PROTO |
 | line buffer | CMD | `char[32]` | CMD | PROTO |
+| LCD wanted / shown rows (bonus) | LCD | `char[2][16]` each | DISPLAY (via `LCD_u8WriteText`) / `LCD_voidTask` | `LCD_voidTask` |
 
 ---
 
@@ -313,11 +344,13 @@ Confirmed against `firmware/build/app/List/app.map`: actual flash is 6 364 B (6.
 
 Flash: 6 364 B actual (< 16 KB of 256 KB planned). Text constants are `const` (flash). The vector table is 620 bytes of read-only data.
 
+LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B of RAM); `DISPLAY` keeps no buffer of its own beyond 17-byte locals. Both stay well inside the budget; the figures of this section are updated from the map files once `LCD` and `DISPLAY` are built.
+
 ---
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–45 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -360,3 +393,9 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 37 | Alarm limit compare width | Compare in `s32`: `(s32)temp_x10 > (s32)limit × 10L` | `limit × 10` overflows `s16` for `\|limit\| > 3276`. |
 | 38 | `ALARM:` after `LIMIT:` | Send `ALARM:` right after `ACK:LIMIT:` in the same 10 ms pass | Matches `uart_protocol.md` §5 without waiting for the end of the pass. |
 | 39 | `test_app` link observation | Replies are observed on the phone terminal; `test_app` does not mirror Bluetooth on UART0 | Avoids adding a debug hook into `PROTO`. |
+| 40 | LCD bus and pins (bonus) | 16×2 HD44780-compatible LCD, 4-bit parallel: RS PA5 (J1.8), E PA6 (J1.9), D4–D7 PC4–PC7 (J4.4–J4.7), RW on GND; no I2C backpack | Six free pins with no on-board connection ([UG] Tables 2-3, 2-6); the fixed pin map is unchanged; PC0–PC3 (JTAG) stay reserved. |
+| 41 | LCD timing | Write-only, no busy-flag read; one byte per 10 ms task call | RW on GND means the 5 V LCD never drives a 3.3 V pin; 10 ms is longer than any command time (≤ 1.52 ms); no new scheduler period. |
+| 42 | LCD update method | Wanted and shown buffers; send only changed cells | Each call stays about 20 µs; a full redraw takes 0.34 s, well inside the 1 s update. |
+| 43 | LCD start-up | Initialisation by instruction (HD44780U data sheet, 4-bit) at every start, run as a state machine from the 10 ms task | Recovers a display that stayed powered through a board reset; nothing blocks during init. |
+| 44 | 3.3 V logic into a 5 V LCD | Drive RS, E, D4–D7 directly. `/* ASSUMPTION */` until T-LCD-01 | HD44780U VIH1 ≥ 2.2 V at 5 V; if the module's controller needs more, add a 74HCT245 at 5 V or use a 3.3 V module; the pins do not change. |
+| 45 | LCD content | Row 1 temperature (same value as `TEMP:`), row 2 limit and `HIGH`/`OK`, rewritten every second by APP `DISPLAY` | The bonus asks for the temperature; the limit and alarm already exist in `CLIMATE` and fill row 2 at no cost. No Bluetooth message is added or changed. |

@@ -1,0 +1,169 @@
+PHASE 4 SUMMARY - DELIVERABLES
+==============================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Omar Khaled
+Phase   : 4 - Deliverables (report, flowcharts, wiring diagram, component
+          list, demo video, release archive) and the bonus LCD design
+Result  : pull request #15 (report, flowcharts, wiring diagram, PDF,
+          demo video, README team and links), merged;
+          follow-up pull request "LCD bonus spec and repo fixes" adds the
+          LCD design and fixes the gaps listed in section 6
+Reader  : any team member who did not work on this phase. After reading
+          this file you should know what is handed in, where each part
+          lives, what is still missing before submission, and where the
+          bonus LCD work starts.
+
+
+1. WHAT THIS PHASE WAS FOR
+--------------------------
+The brief asks for three deliverables (REQ-DEL):
+  DEL-01  one compressed file with the firmware project and the app
+          project;
+  DEL-02  a 5-minute video that shows every requirement working on the
+          real prototype;
+  DEL-03  one PDF report: contribution of each member, flowcharts of the
+          main program flow, component list and wiring diagrams,
+          prototype photos, problems faced and how they were solved.
+Phase 4 produces these from the finished, tested system of Phase 3. It
+writes no firmware.
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+  report/sections/overview.md       system overview and feature table
+  report/sections/contributions.md  work of each member (all members)
+  report/sections/flowcharts.md     the four flowcharts and what they show
+  report/sections/components.md     component list (from hardware/)
+  report/sections/wiring.md         wiring diagram and wiring notes
+  report/sections/photos.md         prototype photos (placeholder, 6.)
+  report/sections/problems.md       problems faced and fixes (from
+                                    docs/problems_log.md)
+  report/figures/flowchart_main.svg      init -> super-loop -> tasks
+  report/figures/flowchart_protocol.svg  line assembly and dispatch
+  report/figures/flowchart_door.svg      debounce and door events
+  report/figures/flowchart_climate.svg   average and alarm logic
+  report/figures/wiring_diagram.svg      copy of the hardware diagram
+  report/Home_Appliances_Control_Report.pdf   the report (about 14 pages)
+  hardware/wiring/wiring_diagram.svg  wiring diagram (owner Omar Ashraf)
+  hardware/components.md              component list (owner Omar Ashraf)
+  Demo_Video/project_demo.mp4         demo video, 1 min 14 s (see 6.)
+  README.md                           team table and links to the report
+                                      and the video (owner Abdelrahman
+                                      Sherif Medhat)
+All report files are owned by Omar Khaled (R5); each member checked
+their own part of contributions.md.
+
+
+3. HOW THE DELIVERABLES ARE MADE
+--------------------------------
+Report: one Markdown file per report section in report/sections/, the
+figures as SVG in report/figures/, and one PDF built from them. A change
+to a section means the PDF is built again; the PDF is never edited by
+hand.
+
+Flowcharts: drawn from the real code (main.c, PROTO and CMD, DOOR and
+DOORSW, CLIMATE), not from the Phase 1 design, so they match what runs.
+
+Video: the scene order is the acceptance test of docs/test_plan.md
+section 6 (AT-01 .. AT-12), which follows the order of the brief.
+
+Release archive (DEL-01): Home_Appliances_Control_Release.zip, built in
+the repository root from firmware/, app/, docs/, report/, hardware/,
+README.md and the video.
+It is not committed (it is rebuilt from the repository at the end).
+
+
+4. RESULTS
+----------
+  - Report PDF built; it has every section the brief lists except the
+    photos (section 6).
+  - Four flowcharts and the wiring diagram match the code and the
+    wiring used in the Stage 4 acceptance run (AT-01 .. AT-12 PASS,
+    2026-12-05).
+  - All 9 IAR configurations build with 0 errors and 0 warnings on main
+    (checked again 2026-12-19).
+
+
+5. DECISIONS MADE AND WHY
+-------------------------
+  - The video is committed to git (9 MB) so the README link works for
+    the reviewers. It is the only large media file in git; any later
+    video or raw photos stay out of git (.gitignore) and go into the
+    release archive.
+  - The PC protocol test script planned in docs/ownership.md (tools/)
+    was dropped: the Bluetooth terminal on a phone covered every T-APP
+    step, so the script would test nothing new. The ownership table no
+    longer lists it.
+  - Bonus: the team adds an LCD that shows the temperature (see 7.).
+
+
+6. WHAT IS STILL MISSING, AND THE FIXES MADE AFTER THE REVIEW
+-------------------------------------------------------------
+Still missing before submission (need the hardware and the team):
+  - The video is 1 min 14 s; the brief asks for 5 minutes showing every
+    requirement. Record it again from AT-01 .. AT-12 (and AT-13 for the
+    LCD once it is built).
+  - No prototype photos: hardware/photos/ is empty and
+    report/sections/photos.md only holds a placeholder. Take the photos,
+    add them to the report, build the PDF again, then rebuild the
+    release archive.
+
+Fixed in the follow-up pull request (repository review, 2026-12-19):
+  - DOOR and CLIMATE files named the wrong author; they now name Omar
+    Ahmed (DOOR) and Omar Khaled (CLIMATE), as in docs/ownership.md.
+  - docs/test_plan.md had empty Result cells for steps that passed; they
+    now hold the results and dates of the phase summaries (T-MCAL
+    2026-11-24; T-SRV, T-HAL, T-APP 2026-12-05).
+  - docs/pin_map.md section 6 still called the door polarity untested;
+    it is verified (T-HAL-03, 2026-12-05).
+  - CLAUDE.md section 4 had an unfilled toolchain version line; it now
+    gives IAR EWARM 9.10.1 and iarbuild 9.0.4.7242.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS: THE BONUS LCD
+---------------------------------------------------
+The team adds the bonus requirement: show the room temperature on an
+LCD. It is a 16x2 character LCD (HD44780 type) on a 4-bit parallel bus,
+without I2C, on six free header pins:
+  RS = PA5 (J1.8), E = PA6 (J1.9), D4..D7 = PC4..PC7 (J4.4 .. J4.7),
+  RW tied to GND (the LCD is only written, so it never drives a pin).
+These pins have no on-board connection (LaunchPad user's guide, Tables
+2-3 and 2-6). The six fixed pins of the brief do not change, and no
+Bluetooth message is added.
+
+Where it is written down:
+  CLAUDE.md             row B of section 1, REQ-LCD (LCD-01 .. LCD-04),
+                        section 7 pins, section 14 owners
+  docs/pin_map.md       section 1.1 (pins), 4 (3.3 V into a 5 V LCD),
+                        5 (wiring), 6 (config constants)
+  docs/architecture.md  HAL LCD and APP DISPLAY (4.2, 4.4), timing (5),
+                        start-up and writer state machine (6.8),
+                        decisions 40 .. 45
+  docs/test_plan.md     T-LCD-01 .. 08 (test_lcd), T-APP-13, AT-13,
+                        traceability rows LCD-01 .. 04
+  hardware/components.md  section 2.1 (LCD, contrast potentiometer)
+
+How it works, in short: the LCD driver never waits. Every 10 ms it sends
+at most one byte, first the start-up sequence, then only the characters
+that changed. APP DISPLAY writes the two rows once a second:
+  row 1  Temp: 27.5 C   (same value as the TEMP: message)
+  row 2  Lim:30C    HIGH / OK
+
+
+8. WHAT THE NEXT STEP STARTS FROM
+---------------------------------
+  1. HAL LCD (owner Omar Ashraf): lib/HAL/LCD/, test_mains/test_lcd.c and
+     the test_lcd IAR configuration; bench steps T-LCD-01 .. 08.
+  2. APP DISPLAY (owner Omar Khaled) and the main.c calls (owner
+     Abdelrahman Sherif Medhat); steps T-APP-13 and AT-13.
+  3. Then the video, the photos, the PDF and the release archive of
+     section 6.
+
+
+9. WHERE TO READ NEXT
+---------------------
+  report/Home_Appliances_Control_Report.pdf   what is handed in
+  docs/test_plan.md section 6                 the video script
+  docs/architecture.md sections 4.2, 6.8, 9   the LCD design
+  docs/pin_map.md section 1.1                 the LCD pins and wiring

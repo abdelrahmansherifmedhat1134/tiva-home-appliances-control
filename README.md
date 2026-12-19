@@ -13,6 +13,7 @@ Bluetooth-controlled home-appliance prototype built on a **TI EK-TM4C123GXL Laun
 | **Door status & log** | Magnetic reed switch on `PA4` with internal pull-up and 30 ms debounce (3 × 10 ms). Emits `DOOR:OPEN` / `DOOR:CLOSED` on every change; the Android app logs each event with the phone's clock timestamp. | `REQ-DOR-01`, `REQ-DOR-02`, `REQ-DOR-03` |
 | **Room temperature** | LM35 sensor on `PE3` (`AIN0`, `ADC0`), sampled every 100 ms and averaged over 10 samples. Emits `TEMP:<t>` (one decimal, °C) every 1 s. | `REQ-TMP-01`, `REQ-TMP-02` |
 | **Temperature limit & alert** | App sets whole-degree threshold via `LIMIT:<n>` (default 30 °C). Board emits `ALARM:1` when temperature > limit and `ALARM:0` when ≤ limit, on change and immediately on limit update; app displays an alert. | `REQ-LIM-01`, `REQ-LIM-02`, `REQ-LIM-03` |
+| **LCD temperature display (bonus)** | 16×2 character LCD on a 4-bit parallel bus (`PA5` RS, `PA6` E, `PC4`–`PC7` D4–D7, no I2C) shows the temperature, limit and alarm state, refreshed every second, through a non-blocking driver. Designed in [docs/architecture.md](docs/architecture.md); driver and display module are being built. | `REQ-LCD-01` … `REQ-LCD-04` |
 | **Safe start & non-blocking timing** | Both relays start OFF from reset before any interrupt is enabled (`RELAY_voidInit` immediately after `CLK_voidInit`); no blocking waits occur after initialisation. | `REQ-SYS-02`, `REQ-SYS-03` |
 
 ---
@@ -29,6 +30,8 @@ All external modules run from an **external 5 V supply (≥ 1 A)** whose GND con
 | LM35 temperature sensor | `OUT` | `PE3` (`AIN0`) | `J3.9` | Required filter: `280 Ω` series at LM35 `OUT`, `2.65 µF` from `PE3` side to GND, `100 nF` across `+Vs`/`GND` |
 | HC-05 Bluetooth | `TXD` | `PB0` (`U1Rx`) | `J1.3` | 9600 8N1; TXD idle measured at ~3.28 V (≤ 3.6 V pin limit), wired directly |
 | HC-05 Bluetooth | `RXD` | `PB1` (`U1Tx`) | `J1.4` | 3.3 V logic from LaunchPad |
+| Character LCD 16×2 (bonus) | `RS`, `E` | `PA5`, `PA6` | `J1.8`, `J1.9` | 3.3 V logic into a 5 V HD44780 LCD; `RW` tied to GND (write-only) |
+| Character LCD 16×2 (bonus) | `D4`–`D7` | `PC4`–`PC7` | `J4.4`–`J4.7` | 4-bit mode; `D0`–`D3` not connected; contrast from a 10 kΩ potentiometer on `V0` |
 | On-board RGB LED (blue) | — | `PF2` | — | 1 s heartbeat toggle in `app` |
 
 See [docs/pin_map.md](docs/pin_map.md) for header tables and wiring notes, and [docs/hardware_safety.md](docs/hardware_safety.md) for mains safety rules and staged bring-up checks.

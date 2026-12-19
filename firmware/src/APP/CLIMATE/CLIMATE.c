@@ -1,7 +1,7 @@
 /******************************************************************************
  * File   : CLIMATE.c
  * Layer  : APP
- * Author : Zeyad Osama
+ * Author : Omar Khaled
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Moving-average temperature state and threshold alarm logic

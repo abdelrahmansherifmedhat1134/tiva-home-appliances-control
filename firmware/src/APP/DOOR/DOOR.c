@@ -1,7 +1,7 @@
 /******************************************************************************
  * File   : DOOR.c
  * Layer  : APP
- * Author : Zeyad Osama
+ * Author : Omar Ahmed
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Door state machine and change-event FIFO (REQ DOR-02;

@@ -1,7 +1,7 @@
 /******************************************************************************
  * File   : CLIMATE_cfg.h
  * Layer  : APP
- * Author : Zeyad Osama
+ * Author : Omar Khaled
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Configuration for CLIMATE (REQ TMP-02, LIM-01).
