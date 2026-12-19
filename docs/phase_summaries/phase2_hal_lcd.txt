@@ -1,0 +1,201 @@
+PHASE 2 SUMMARY - BONUS LCD: HAL DRIVER, DISPLAY AND APP_LCD
+============================================================
+
+Project : Home Appliances Control (CSE322, Fall 2026)
+Author  : Omar Ashraf
+Phase   : 2 - Implementation, layer addition: the bonus LCD driver (LCD),
+          its bench test (test_lcd), the APP module DISPLAY and the
+          application build with the LCD (app_lcd)
+Result  : pull request "Bonus LCD: LCD driver, test_lcd, DISPLAY and
+          app_lcd"; all 11 configurations build with 0 warnings; bench
+          test test_lcd: not run yet (section 5)
+Reader  : any team member who did not work on the LCD. After reading
+          this file you should know what the LCD driver does, how it
+          stays non-blocking, how to test it, and which calls the APP
+          module DISPLAY will use.
+
+
+1. WHAT THIS ADDITION WAS FOR
+-----------------------------
+The brief's bonus asks for the room temperature on a display. The team
+chose a 16x2 character LCD (HD44780-compatible controller) on a 4-bit
+parallel bus, without an I2C board. This addition writes the HAL driver
+for it and a bench test, the APP module DISPLAY that fills the two rows, and
+a second application build, app_lcd, so the team can flash the
+application with or without the LCD.
+
+The design was approved before the code (docs/architecture.md 4.2,
+6.8, decisions 40-45; docs/pin_map.md 1.1, 4, 5; docs/test_plan.md
+4.1). The code follows it; nothing in the spec was changed.
+
+Rules this driver follows:
+  - It calls only MCAL GPIO and lib/Common; no register access.
+  - Pins, size and timing are #defines in LCD_cfg.h only.
+  - Nothing waits for the display. The only busy-wait is the E pulse
+    of about 1 us.
+  - No Bluetooth message is added or changed (REQ LCD-04).
+
+
+2. FILES ADDED OR CHANGED (and who owns them)
+---------------------------------------------
+Owner Omar Ashraf (R2) unless stated otherwise.
+
+  lib/HAL/LCD/LCD_cfg.h      pins RS PA5, E PA6, D4-D7 PC4-PC7; 2 rows,
+                             16 columns; start-up wait; E pulse length
+  lib/HAL/LCD/LCD.h          the API (section 3)
+  lib/HAL/LCD/LCD.c          start-up state machine and writer
+  test_mains/test_lcd.c      bench test T-LCD-01..08
+  home_ctrl.ewp / .ewd       configuration test_lcd (clone of test_hal);
+                             LCD include path in every configuration;
+                             LCD.c built only in app and test_lcd
+  compile_flags.txt          LCD include path for the clangd editor
+  docs/architecture.md       memory row for test_lcd (section 8)
+                             (owner: Abdelrahman Sherif Medhat, R1)
+  docs/toolchain.md          test_lcd row, include path, exclusion
+                             (owner: R1)
+  src/APP/DISPLAY/           the two LCD rows (owner: Omar Khaled, R5)
+  src/APP/main.c             LCD and DISPLAY calls, only when
+                             APP_LCD_ENABLE = 1 (owner: R1)
+  home_ctrl.ewp / .ewd       configuration app_lcd (clone of app with
+                             APP_LCD_ENABLE=1); DISPLAY.c only there
+  CLAUDE.md, test_plan.md    LCD-02: row 1 is a 3 s average, every 3 s
+  docs/architecture.md       DISPLAY text, decision 46, app_lcd memory
+
+No MCAL or SERVICE file was changed. The project options, the
+linker file and the startup file were not touched.
+
+
+3. HOW IT WORKS
+---------------
+Wiring: RS and E on PA5/PA6, data D4-D7 on PC4-PC7, RW tied to GND. RW
+on GND means the LCD is only written: it never drives a Tiva pin, and
+the driver never reads the "busy" flag. Instead it waits long enough
+between writes: LCD_voidTask is called every 10 ms and sends at most
+one byte per call, and the slowest LCD command (clear) takes 1.52 ms.
+
+API (docs/architecture.md 4.2):
+  LCD_voidInit()            pins low, buffers blank, start-up armed;
+                            sends nothing and never waits
+  LCD_voidTask()            every 10 ms: one start-up step or one byte
+  LCD_u8WriteText(r, c, s)  copy text into the buffer at row r (0..1),
+                            column c (0..15); clipped at the row end, no
+                            wrap; LCD_OK or LCD_INVALID (bad row, column
+                            or NULL text: nothing copied)
+  LCD_voidClear()           buffer to spaces (the task erases the cells)
+  LCD_u8IsReady()           1 once the start-up sequence is done
+
+Start-up (architecture.md 6.8): 6 calls of waiting (>= 50 ms, the LCD
+needs 40 ms after power-up), then one step per call: nibbles 3, 3, 3, 2
+(the LCD's own reset-by-instruction sequence, ends in 4-bit mode), then
+bytes 0x28 (2 lines), 0x08 (off), 0x01 (clear), 0x06 (cursor moves
+right), 0x0C (on, no cursor). Ready after 15 calls (150 ms). The three
+"3" nibbles bring the LCD back to a known state from anything, so it
+also recovers after a board reset while the LCD stayed powered.
+
+Writer: two 2 x 16 buffers. "Wanted" holds what the caller wrote;
+"shown" holds what the LCD displays. Each call finds the first cell
+where they differ. If the LCD cursor is not on that cell, it sends a
+set-address command (0x80 + address; row 2 starts at 0x40); otherwise
+it sends the character, and the LCD moves its cursor right by itself.
+After column 15 the cursor position is counted as unknown, so the next
+change sends an address first. A full screen takes 34 calls (0.34 s);
+a one-digit change takes two calls.
+
+One byte = two 4-bit writes, high half first. Each write sets RS and
+D4-D7, raises E for about 1 us (LCD_E_PULSE_LOOPS, computed from
+SYSCLK_HZ) and lowers it. A task call takes about 20 us.
+
+ASSUMPTION (decision 44): the 5 V LCD accepts the Tiva's 3.3 V "high"
+(the HD44780U needs 2.2 V). T-LCD-01 checks it. If the text does not
+appear, a 74HCT245 at 5 V goes between the pins and the LCD; the pins
+do not change.
+
+test_lcd: the automatic checks run first. T-LCD-03 (wrong row, column,
+NULL text refused; last cell accepted) runs in main right after
+LCD_voidInit, before any text and before the first task call. T-LCD-02
+counts task calls until LCD_u8IsReady() becomes 1 (limit 20). Then row
+1 shows "LCD test" and row 2 a "t=<seconds>" counter, and four
+questions are asked over the PC terminal (y / n, s = skip): T-LCD-01
+text visible, 04 counter, 05 degree sign (0xDF), 06 clipping of a
+20-letter text written from column 10. T-LCD-07 (5 resets) and 08
+(build) are printed as [INFO] and not counted. All timing comes from
+the SysTick tick.
+
+
+4. DECISIONS
+------------
+46  The temperature row shows the average of the last 3 per-second
+    TEMP values and changes once every 3 s (DISPLAY_TEMP_PERIOD_S in
+    DISPLAY_cfg.h), so the last digit does not jitter. Row 2 (limit,
+    alarm) and the Bluetooth messages keep their 1 s timing.
+Two builds of the application, one main.c:
+  app       APP_LCD_ENABLE = 0: exactly the application before the
+            bonus (same code size, 6 364 B flash, 2 517 B RAM).
+  app_lcd   APP_LCD_ENABLE = 1 (IAR preprocessor symbol): adds
+            LCD_voidInit, LCD_voidTask (10 ms) and DISPLAY (7 752 B
+            flash, 2 591 B RAM).
+The driver implements decisions 40-45 as written (architecture.md
+section 9). Two small implementation choices:
+  - LCD_voidClear only blanks the wanted buffer; it does not send the
+    clear command (that would cost 1.52 ms of LCD time and make the
+    shown buffer wrong).
+  - LCD_E_PULSE_LOOPS = SYSCLK_HZ / 3 000 000 + 1 (6 at 16 MHz): one
+    loop pass is at least 3 cycles, so E stays high >= 1 us at any
+    clock (the LCD needs 450 ns).
+
+
+5. BENCH TEST RESULTS
+---------------------
+Not run yet when this work was merged. The steps are T-LCD-01..07
+(docs/test_plan.md 4.1); their results go into the Result column of
+test_plan.md in a later commit. Until they pass, app (no LCD) is the
+application to flash; app_lcd once they pass.
+
+Build (T-LCD-08 on the PC): all 11 configurations (app, app_lcd,
+test_base, test_mcal, test_hal, test_lcd, test_service, test_app,
+diag_adc, diag_lm35, spike) build with 0 errors and 0 warnings.
+
+Memory (IAR map file): test_lcd 5.4 KB code + 2.8 KB constants in flash
+(of 256 KB), 2.6 KB RAM (of 32 KB; 2 KB of it is the stack). app is
+unchanged (6 364 B flash, 2 517 B RAM). app_lcd: 6.7 KB code + 0.9 KB
+constants, 2.5 KB RAM.
+
+
+6. PROBLEMS MET AND HOW THEY WERE FIXED
+---------------------------------------
+None in the build. Bench problems, if any, go to docs/problems_log.md
+with the T-LCD results.
+
+
+7. WHAT CHANGED IN EARLIER DECISIONS
+------------------------------------
+Nothing. The fixed pin map is unchanged; the LCD uses six free header
+pins (pin_map.md 1.1). Earlier phase summaries are not rewritten.
+
+
+8. HOW DISPLAY AND APP_LCD USE THE DRIVER
+-----------------------------------------
+DISPLAY (owner Omar Khaled, R5) and main.c (owner R1) use only:
+
+  main.c    LCD_voidInit() with the other HAL inits (after RELAY);
+            LCD_voidTask() in the 10 ms task
+  DISPLAY   every second, after CLIMATE_voidSecondTask: row 2 "Lim:30C"
+            + HIGH / OK (LCD-03); every 3rd second row 1 "Temp: 27.5"
+            + 0xDF + "C", the 3 s average (LCD-02). Each row is 16
+            characters padded with spaces, sent with LCD_u8WriteText.
+
+Which build to flash: app_lcd when T-LCD-01..07 pass; app if the LCD
+fails (it does not use pins PA5, PA6, PC4-PC7 at all).
+
+Writing the same text again costs nothing: only changed cells are
+sent. Text written before the LCD is ready appears once start-up ends.
+
+
+9. WHERE TO READ NEXT
+---------------------
+  - The LCD API and driver : docs/architecture.md 4.2 and 6.8
+  - Why each choice        : docs/architecture.md section 9 (40-45)
+  - Wiring, header pins    : docs/pin_map.md sections 1.1, 4 and 5
+  - The test steps         : docs/test_plan.md section 4.1
+  - The driver code        : firmware/lib/HAL/LCD/
+  - The rest of HAL        : docs/phase_summaries/phase2_hal.txt
