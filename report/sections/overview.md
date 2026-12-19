@@ -6,7 +6,7 @@ This report documents the **Home Appliances Control** prototype built for **CSE3
 
 | # | Feature | Implementation Summary |
 |---|---|---|
-| 1 | 220 V lamp + parallel manual switch | `LAMP:1` / `LAMP:0` switches `PA2` (`ACK:LAMP:x`). Relay `COM`/`NO` contacts sit in parallel with the manual wall switch so manual switching continues working; the board reports the commanded relay state. |
+| 1 | 220 V lamp + manual switch (XOR) | `LAMP:1` / `LAMP:0` switches `PA2` (`ACK:LAMP:x`). The manual wall switch keeps working: it is read at low voltage on `PA7` and every flip toggles the lamp (lamp = app XOR switch), reported to the app as `LAMP:x`. The relay alone switches the lamp, so the board reports the real lamp state. This replaces the brief's parallel wiring, which lets the switch keep the lamp on against the app (`architecture.md` decision 47). |
 | 2 | 220 V power plug in series | `PLUG:1` / `PLUG:0` switches `PA3` (`ACK:PLUG:x`). Relay `COM`/`NO` contacts sit in series with the live wire so OFF leaves `0 V` at the socket. |
 | 3 | Door state & phone log | `PA4` (internal pull-up, `DOORSW_CLOSED_LEVEL = GPIO_LOW`) is debounced over 3 × 10 ms samples (`30 ms`). Every `OPEN` ↔ `CLOSED` transition emits `DOOR:OPEN` / `DOOR:CLOSED` and is stamped with the phone clock in the Android app. |
 | 4 | LM35 1 s averaged temperature | `PE3` (`AIN0`, 16× hardware oversampling) is sampled every `100 ms` into a 10-sample moving average (`MAVG`) and sent every `1 s` as `TEMP:<t>` (integer tenths math, truncated toward zero). |
@@ -24,7 +24,7 @@ The firmware is written in bare-metal Standard C (IAR EWARM 9.10, zero warnings 
 
 - **Common:** `std_types.h`, `Bit_math.h`, `SYS_cfg.h`, `RINGBUF`
 - **MCAL:** `CLK`, `GPIO`, `UART`, `ADC`, `SYSTICK`, `NVIC` (the only layer including `tm4c123gh6pm.h`)
-- **HAL:** `RELAY`, `DOORSW`, `LM35`, `LED`, `BT`
+- **HAL:** `RELAY`, `DOORSW`, `LAMPSW`, `LM35`, `LED`, `BT`, `LCD` (bonus)
 - **SERVICE:** `SCHED`, `CMD`, `MAVG`, `FMT` (hardware-free pure C)
 - **APP:** `APPLIANCE`, `DOOR`, `CLIMATE`, `PROTO`, and `main.c`
 
@@ -35,4 +35,4 @@ From `firmware/build/app/List/app.map`:
 
 ## 1.3 Verification & Stage 4 Acceptance Summary
 
-Every firmware layer passed its bench test (`test_base`, `test_mcal`, `test_service`, `test_hal`, `test_app`), and all nine IAR configurations built with `0 errors` and `0 warnings`. On `2026-12-05`, after supervisor inspection of the 220 V mains wiring, the integrated `app` build and Android app passed all twelve Stage 4 acceptance steps (`AT-01` through `AT-12`) in `docs/test_plan.md`, including parallel lamp switching, zero-voltage plug isolation at OFF, debounced door event logging, `1 s` `TEMP:` updates, limit alarm alerts, Bluetooth reconnect resynchronisation, safe-start reset behaviour, and a continuous 10-minute stability run. The recorded prototype demonstration is included in the repository at `Demo_Video/project_demo.mp4`.
+Every firmware layer passed its bench test (`test_base`, `test_mcal`, `test_service`, `test_hal`, `test_app`), and all nine IAR configurations built with `0 errors` and `0 warnings`. On `2026-12-05`, after supervisor inspection of the 220 V mains wiring, the integrated `app` build and Android app passed all twelve Stage 4 acceptance steps (`AT-01` through `AT-12`) in `docs/test_plan.md`, including parallel lamp switching, zero-voltage plug isolation at OFF, debounced door event logging, `1 s` `TEMP:` updates, limit alarm alerts, Bluetooth reconnect resynchronisation, safe-start reset behaviour, and a continuous 10-minute stability run. The lamp XOR (decision 47) came after that run: its firmware builds with `0 errors` and `0 warnings` in all eleven configurations, and its bench steps (`AT-14`, `AT-15`) are run on the rewired lamp before the demo. The recorded prototype demonstration is included in the repository at `Demo_Video/project_demo.mp4`.
