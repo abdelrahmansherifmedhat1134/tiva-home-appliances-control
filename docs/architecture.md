@@ -107,7 +107,7 @@ HAL modules call only MCAL and `lib/Common`; none includes the register header. 
 | `LM35` | ADC0/AIN0 (through `ADC_voidInit`), mV per count, conversion to tenths of °C | `LM35_voidInit()`, `LM35_voidStartSample()`, `LM35_u8GetTempX10(*s16)` → `LM35_OK / LM35_BUSY / LM35_NO_SAMPLE / LM35_INVALID`, `LM35_u8ReadBlocking(*s16)` (init only, at most `LM35_BLOCKING_MAX_POLLS` polls) → `LM35_OK / LM35_TIMEOUT / LM35_INVALID` |
 | `LED` | PF1/PF2/PF3, on level (`LED_ON_LEVEL`) | `LED_voidInit()`, `LED_voidSet(LED_RED/GREEN/BLUE, LED_ON/LED_OFF)`, `LED_voidToggle(color)` |
 | `BT` | UART1 (`BT_UART_CHANNEL`), 9600 baud (`UART_cfg.h`), newline, longest line (`BT_LINE_MAX` = 48) | `BT_voidInit()`, `BT_u8ReadByte(*byte)` → `BT_OK / BT_NO_DATA / BT_INVALID`, `BT_u8SendLine(str)` (adds `\n`; queues the whole line or nothing) → `BT_OK / BT_BUSY / BT_TOO_LONG / BT_INVALID` |
-| `LCD` (bonus) | 16×2 HD44780-compatible LCD on a 4-bit bus: RS PA5, E PA6, D4–D7 PC4–PC7, RW on GND (`LCD_cfg.h`); size (`LCD_ROWS` = 2, `LCD_COLS` = 16); start-up wait (`LCD_POWER_ON_WAIT_TASKS` = 6 calls); E pulse length (`LCD_E_PULSE_LOOPS`, from `SYSCLK_HZ`) | `LCD_voidInit()`, `LCD_voidTask()` (every 10 ms), `LCD_u8WriteText(row, col, *text)` → `LCD_OK / LCD_INVALID`, `LCD_voidClear()`, `LCD_u8IsReady()` → 1 once the start-up sequence is done |
+| `LCD` (bonus) | 16×2 HD44780-compatible LCD on a 4-bit bus: RS PA5, E PA6, D4–D7 PC4–PC7, RW on GND (`LCD_cfg.h`); size (`LCD_ROWS` = 2, `LCD_COLS` = 16); start-up wait (`LCD_POWER_ON_WAIT_TASKS` = 6 calls); bus timing (`LCD_SETUP_LOOPS` ≥ 2 µs, `LCD_E_PULSE_LOOPS` ≥ 5 µs, from `SYSCLK_HZ`); self-repair period (`LCD_RESYNC_PERIOD_TASKS` = 500 calls, decision 47) | `LCD_voidInit()`, `LCD_voidTask()` (every 10 ms), `LCD_u8WriteText(row, col, *text)` → `LCD_OK / LCD_INVALID`, `LCD_voidClear()`, `LCD_u8IsReady()` → 1 once the start-up sequence is done |
 
 Changes from the Phase 1 draft: `LED_voidSet` takes the state as a second argument; `LM35_s16ReadBlocking()` became `LM35_u8ReadBlocking(*s16)`, which returns a status instead of a value that could look valid after a timeout (decision 27); the LM35 and BT functions return named status codes. `RELAY` has no state getter: the commanded relay state is owned by `APPLIANCE` (Section 7; decision 29).
 
@@ -297,6 +297,11 @@ READY      : find the first cell (row 0 then row 1, col 0..15) where wanted != s
                cell is the cursor      -> send the character (RS = 1); shown = wanted for that cell;
                                           cursor = next column (after column 15 the cursor is unknown,
                                           so the next change sends an address first)
+               every LCD_RESYNC_PERIOD_TASKS (500) calls = 5 s -> RESYNC
+RESYNC     : self-repair (decision 47), one step per call: nibble 0x3, 0x3, 0x3, 0x2, byte 0x28, 0x0C, 0x06,
+               0x02 (return home; no display off, no clear, so the text stays)
+                                        -> shown buffer = "unknown" ('\0'), cursor = row 0 col 0 -> READY
+                                           (the whole screen is sent again, about 0.4 s)
 ```
 
 The three `0x3` nibbles bring the LCD to a known state from any state, so the sequence also recovers a display that stayed powered through a board reset, even a reset between the two halves of a byte. The 10 ms gaps cover the waits of the sequence (> 4.1 ms after the first nibble, > 100 µs after the second, 1.52 ms for clear).
@@ -326,8 +331,8 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 |---|---|---|---|---|
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
-| `test_lcd` | 5 503 B | 2 817 B | 2 660 B | LCD (bonus) bench test: all HAL and MCAL modules + RINGBUF + test text (unused HAL code dropped by the linker); RAM = 2 048 B stack + 336 B UART rings + LCD buffers (2 × 2 × 16 B) and state + test state |
-| `app_lcd` | 6 856 B | 896 B | 2 591 B | application with the bonus LCD: `app` + `LCD` + `DISPLAY` (`APP_LCD_ENABLE=1`); 7 752 B flash, RAM = `app` + LCD buffers and state + DISPLAY average |
+| `test_lcd` | 5 683 B | 2 825 B | 2 662 B | LCD (bonus) bench test: all HAL and MCAL modules + RINGBUF + test text (unused HAL code dropped by the linker); RAM = 2 048 B stack + 336 B UART rings + LCD buffers (2 × 2 × 16 B) and state + test state |
+| `app_lcd` | 7 036 B | 904 B | 2 593 B | application with the bonus LCD: `app` + `LCD` + `DISPLAY` (`APP_LCD_ENABLE=1`); 7 940 B flash, RAM = `app` + LCD buffers and state + DISPLAY average |
 | `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
 | `test_app` | 8 111 B | 4 081 B | 2 684 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
 | `app` | 5 528 B | 836 B | 2 517 B | integrated application (`main.c`, APP, SERVICE, HAL, MCAL, RINGBUF); 6 364 B flash total, RAM = 2 048 B stack + 336 B UART rings + 133 B ring descriptors and module state |
@@ -352,7 +357,7 @@ LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B o
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–46 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–47 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -402,3 +407,4 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 44 | 3.3 V logic into a 5 V LCD | Drive RS, E, D4–D7 directly. `/* ASSUMPTION */` until T-LCD-01 | HD44780U VIH1 ≥ 2.2 V at 5 V; if the module's controller needs more, add a 74HCT245 at 5 V or use a 3.3 V module; the pins do not change. |
 | 45 | LCD content | Row 1 temperature (same value as `TEMP:`), row 2 limit and `HIGH`/`OK`, written by APP `DISPLAY` (row 1 every 3 s, decision 46; row 2 each second) | The bonus asks for the temperature; the limit and alarm already exist in `CLIMATE` and fill row 2 at no cost. No Bluetooth message is added or changed. |
 | 46 | LCD temperature refresh | Row 1 shows the average of the last `DISPLAY_TEMP_PERIOD_S` = 3 per-second `TEMP:` values (30 LM35 samples) and changes once per 3 s; row 2 still follows each second | A 0.1 °C wobble of the 1 s average would flick the last digit every second; 3 s keeps the display steady and still follows a change. The alarm on row 2 and the `TEMP:`/`ALARM:` messages keep their 1 s timing. |
+| 47 | LCD robustness | Bus timing with a wide margin (data settle ≥ 2 µs before E, E high ≥ 5 µs) and a self-repair every 5 s: the 4-bit handshake again without clear, then every cell redrawn (`LCD_RESYNC_PERIOD_TASKS` = 500) | Bench 2026-12-19: `test_lcd` showed single wrong characters (one extra bit on D6 or D7) and `app_lcd` a fully garbled screen. A wrong bit spoils one character; a missed or extra E pulse shifts every later half-byte, so everything after it is garbage until the next start-up. Cause: 3.3 V signals into a 5 V LCD over jumpers and unsoldered header pins. The slower bus gives slow edges time to settle; the resync bounds any error to 5 s without flicker. Cost: about 14 µs busy-wait per 10 ms call and a 0.4 s redraw every 5 s; the Bluetooth protocol is unchanged. Hardware fix as well: solder the LCD header, short wires; a 74HCT245 if errors remain (decision 44). |
