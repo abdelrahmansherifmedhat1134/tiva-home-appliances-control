@@ -169,8 +169,12 @@ with the T-LCD results.
 
 7. WHAT CHANGED IN EARLIER DECISIONS
 ------------------------------------
-Nothing. The fixed pin map is unchanged; the LCD uses six free header
-pins (pin_map.md 1.1). Earlier phase summaries are not rewritten.
+The fixed pin map is unchanged; the LCD uses six free header pins
+(pin_map.md 1.1). One comment from the HAL phase is brought up to date:
+UART_cfg.h (MCAL, owner R1) now records the HC-05 9600 baud as verified
+on the bench (T-HAL-08/09, 2026-12-05) instead of an ASSUMPTION
+(comment only, no code change). Earlier phase summaries are not
+rewritten.
 
 
 8. HOW DISPLAY AND APP_LCD USE THE DRIVER
