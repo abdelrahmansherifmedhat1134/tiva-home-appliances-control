@@ -52,7 +52,9 @@ TEMP:<t>
 ALARM:<0|1>
 ```
 
-`LAMP` and `PLUG` report the **relay** state. The lamp can be lit by its manual switch while `LAMP:0` (the relay is in parallel with the switch).
+`LAMP` and `PLUG` report the **relay** state. Since the lamp XOR (`architecture.md` decision 47) the lamp relay is the only path to the lamp, so `LAMP:x` is also the real lamp state.
+
+**`LAMP:x` without a request (decision 47).** When the manual wall switch toggles the lamp, the board sends the same `LAMP:1` / `LAMP:0` line as in the `STATUS?` reply, within 10 ms of the debounced flip, so the app's lamp switch follows the wall switch. It is the only line of the `STATUS?` reply that is also sent on its own; no new message type is added.
 
 ## 3. Values
 

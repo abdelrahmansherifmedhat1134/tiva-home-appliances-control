@@ -138,7 +138,7 @@ Plain C, readable, well commented, no clever tricks. Do not introduce what the p
 |---|---|
 | **APP** | `APPLIANCE` (lamp + plug), `DOOR`, `CLIMATE` (temperature, limit, alarm), `PROTO` (command parsing, replies, periodic reports), `DISPLAY` (bonus: the two LCD rows) |
 | **SERVICE** | `SCHED` (tick + task flags), `CMD` (line assembly + parsing), `MAVG` (moving average), `FMT` (number → text) |
-| **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1), `LCD` (bonus: 16×2 character LCD, 4-bit parallel, non-blocking) |
+| **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LAMPSW` (debounced manual lamp switch, decision 47), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1), `LCD` (bonus: 16×2 character LCD, 4-bit parallel, non-blocking) |
 | **MCAL** | `CLK`, `GPIO`, `UART` (UART1 for HC-05, UART0 for debug), `ADC`, `SYSTICK`, `NVIC`/interrupt enable |
 | **Common** | `std_types.h`, `Bit_math.h`, `SYS_cfg.h`, `RINGBUF` (byte ring buffer, in `lib/Common/` because the MCAL UART driver needs it; `docs/architecture.md` decision 13) |
 
@@ -171,7 +171,7 @@ Small project: state the flash/RAM figures in `architecture.md` after the build.
 
 ### Lamp / plug — REQ-LMP, REQ-PLG
 - **LMP-01** `LAMP:1` / `LAMP:0` switches the lamp relay (PA2); reply `ACK:LAMP:1` / `ACK:LAMP:0`.
-- **LMP-02** (hardware) Relay contacts in parallel with the manual switch; the manual switch keeps working. The firmware reports the **relay** state, not the lamp state (document this in the report).
+- **LMP-02** The manual switch keeps working. The brief wires the relay contacts in parallel with the manual switch. **Team change (`docs/architecture.md` decision 47): lamp = manual switch XOR app command.** The wall switch is a low-voltage input on PA7 (HAL `LAMPSW`), and the lamp relay alone switches the lamp. Each flip of the switch toggles the lamp, and each `LAMP:x` sets it. A toggle caused by the switch is sent as `LAMP:x`, the line of the `STATUS?` reply. The firmware reports the real lamp state. The report states this difference from the brief.
 - **PLG-01** `PLUG:1` / `PLUG:0` switches the plug relay (PA3); reply `ACK:PLUG:x`. (Hardware) relay in series with the live wire: off = no power.
 
 ### Door — REQ-DOR
@@ -218,6 +218,8 @@ Small project: state the flash/RAM figures in `architecture.md` after the build.
 | HC-05 | RXD | PB1 (U1Tx) |
 
 Bonus LCD (team choice; pins with no on-board connection, `docs/pin_map.md` §1.1): RS **PA5** (J1.8), E **PA6** (J1.9), D4–D7 **PC4–PC7** (J4.4–J4.7), RW to GND.
+
+Lamp XOR (team change, `docs/architecture.md` decision 47): the manual lamp switch is read on **PA7** (J1.10, no on-board connection), other wire to GND, low voltage only.
 
 Free for status/debug only: PF1 red, PF2 blue, PF3 green LED; PF4 SW1, PF0 SW2 (PF0 needs the GPIO unlock sequence — avoid unless needed); PA0/PA1 = UART0 virtual COM. **Do not use PC0–PC3 (JTAG/debug).**
 

@@ -38,6 +38,16 @@ The brief's bonus adds a display for the temperature. It uses a 16×2 HD44780-co
 | 14 | D7 | **PC7** | GPIO output | **J4.7** (Table 2-6) | output, started low |
 | 5 | RW (read/write) | — | — | — | **tied to GND**: the LCD is only written, so it never drives a Tiva pin |
 
+### 1.2 Added pin: manual lamp switch (lamp XOR, `architecture.md` decision 47)
+
+The team replaced the brief's parallel lamp wiring by "wall switch XOR app": the wall switch becomes a low-voltage input and the lamp relay alone switches the lamp. The switch uses one more header pin with no on-board connection ([UG] Table 2-3: the "On-board" column is empty for PA7). It does not change the fixed pin map above.
+
+| Part | Wire | MCU pin | Function used | Header position [UG] | Pin config |
+|---|---|---|---|---|---|
+| Manual lamp switch (any on/off wall or panel switch) | one wire (other wire to GND) | **PA7** | GPIO input | **J1.10** (Table 2-3) | input, internal pull-up, debounced 30 ms (`LAMPSW_cfg.h`) |
+
+The switch carries only 3.3 V and a fraction of a milliamp (pull-up current); it must have **no mains wire connected** (`hardware_safety.md` item 5).
+
 PC4–PC7 are the upper half of port C. PC0–PC3 (JTAG/SWD) stay untouched: they are in `GPIO_RESERVED_PINS_PORTC`, and every pin write uses the masked DATA address of its own pin. The pins are `#define`s in `LCD_cfg.h` only.
 
 ## 2. Power and ground pins on the headers
@@ -88,6 +98,7 @@ External 5 V supply (≥ 1 A) powers every module. Its GND goes to LaunchPad GND
 | LaunchPad J2.10 (PA2) | relay module IN1 (lamp channel) | |
 | LaunchPad J2.9 (PA3) | relay module IN2 (plug channel) | |
 | LaunchPad J2.8 (PA4) | door switch wire A | wire B → GND. |
+| LaunchPad J1.10 (PA7) | manual lamp switch wire A | wire B → GND (J2.1 or J3.2). Low voltage only, no mains wire on this switch (decision 47). |
 | LaunchPad J3.9 (PE3) | LM35 OUT through 280 Ω | Required filter (bench 2026-12-05, `problems_log.md`): 280 Ω in series at the LM35 OUT leg, 2.65 µF from the PE3 side of the resistor to GND (corner ≈ 214 Hz); 100 nF across the LM35 +Vs and GND legs. Without it the LM35 output was unstable (the LM35 must not drive a wire's capacitance directly; the series resistor isolates it). |
 | LaunchPad J1.3 (PB0, U1Rx) | HC-05 TXD | ≤ 3.6 V (Section 4). |
 | LaunchPad J1.4 (PB1, U1Tx) | HC-05 RXD | 3.3 V logic from the Tiva. |
@@ -101,7 +112,7 @@ External 5 V supply (≥ 1 A) powers every module. Its GND goes to LaunchPad GND
 Current budget on the 5 V supply (typical module data, to confirm on the real parts): two relay coils ~70–90 mA each, HC-05 up to ~40 mA while pairing, LM35 < 0.1 mA, LCD ~2 mA logic + ~20 mA backlight → about 275 mA, well inside 1 A.
 
 Mains side (Stage 4 only, `hardware_safety.md`):
-- **Lamp:** relay COM and NO in **parallel** with the manual switch contacts (LMP-02). Either closes the lamp circuit.
+- **Lamp:** relay COM and NO in **series** with the live wire to the lamp, alone (decision 47: wall switch XOR app in software). The wall switch is not in the mains circuit any more; it is read on PA7. (The brief's original wiring, relay in parallel with the switch, is replaced.)
 - **Plug:** relay COM and NO in **series** with the live wire to the socket (PLG-01). Relay OFF = no power at the socket.
 
 ## 6. Configuration constants that depend on wiring
@@ -111,6 +122,7 @@ Mains side (Stage 4 only, `hardware_safety.md`):
 | `RELAY_ACTIVE_LEVEL` | `RELAY_cfg.h` | low (active-low module) | **Verified** 2026-12-05, T-HAL-02: the module is active-low |
 | `RELAY_DRIVE_OPEN_DRAIN` | `RELAY_cfg.h` | 0 (push-pull) | **Verified** 2026-12-05, T-HAL-02: both relays release cleanly at the 3.3 V high level |
 | `DOORSW_CLOSED_LEVEL` | `DOORSW_cfg.h` | low (magnet near = closed contact) | **Verified** 2026-12-05, T-HAL-03 / T-APP-05: magnet near reads CLOSED |
+| `LAMPSW_CLOSED_LEVEL` | `LAMPSW_cfg.h` | low (closed contact pulls PA7 to GND) | To be verified with AT-14; a reversed level still toggles the lamp on every flip |
 | `BT_BAUD` | `UART_cfg.h` (`UART1_BAUD`) | 9600 | **Verified** 2026-12-05, T-HAL-08/09: HC-05 at its factory 9600 baud |
 | `LCD_RS_PORT/PIN`, `LCD_E_PORT/PIN`, `LCD_D4…D7_PORT/PIN` | `LCD_cfg.h` | PA5, PA6, PC4–PC7 (Section 1.1) | To be verified with T-LCD-01 |
 

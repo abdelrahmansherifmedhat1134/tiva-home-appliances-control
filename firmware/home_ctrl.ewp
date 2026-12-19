@@ -343,6 +343,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -1408,6 +1409,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -2473,6 +2475,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -3538,6 +3541,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -4603,6 +4607,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -5668,6 +5673,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -6733,6 +6739,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -7798,6 +7805,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -8863,6 +8871,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -9928,6 +9937,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -10993,6 +11003,7 @@
                     <state>$PROJ_DIR$\lib\HAL\LED</state>
                     <state>$PROJ_DIR$\lib\HAL\RELAY</state>
                     <state>$PROJ_DIR$\lib\HAL\DOORSW</state>
+                    <state>$PROJ_DIR$\lib\HAL\LAMPSW</state>
                     <state>$PROJ_DIR$\lib\HAL\LM35</state>
                     <state>$PROJ_DIR$\lib\HAL\BT</state>
                     <state>$PROJ_DIR$\lib\HAL\LCD</state>
@@ -12126,6 +12137,23 @@
             </file>
             <file>
                 <name>$PROJ_DIR$\lib\HAL\DOORSW\DOORSW.c</name>
+                <excluded>
+                    <configuration>test_base</configuration>
+                    <configuration>spike</configuration>
+                    <configuration>test_mcal</configuration>
+                    <configuration>diag_adc</configuration>
+                    <configuration>diag_lm35</configuration>
+                <configuration>diag_lm35</configuration>
+                </excluded>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LAMPSW\LAMPSW.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LAMPSW\LAMPSW_cfg.h</name>
+            </file>
+            <file>
+                <name>$PROJ_DIR$\lib\HAL\LAMPSW\LAMPSW.c</name>
                 <excluded>
                     <configuration>test_base</configuration>
                     <configuration>spike</configuration>

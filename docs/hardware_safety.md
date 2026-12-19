@@ -14,7 +14,7 @@ References: [UG] TI SPMU296; [DS] TI SPMS376E; [ER] TI SPMZ849F (silicon errata,
 2. Before the first mains power-up, the mains side is checked by the supervisor or another experienced person. Nobody powers mains alone.
 3. Mains parts are mounted on the panel or in an enclosure; terminals are covered; no exposed screws or bare conductors. Wires are hidden as the brief requires.
 4. Relay module contacts are rated for the load (SRD-05VDC-SL-C type: 10 A 250 VAC). A lamp and a phone charger/small appliance stay far below that.
-5. Mains wiring follows the brief: lamp relay contacts in **parallel** with the manual switch; plug relay contacts in **series** with the **live** wire. Neutral is never switched.
+5. Mains wiring: lamp relay COM and NO in **series** with the **live** wire to the lamp, and nothing else in that path (lamp XOR, `architecture.md` decision 47: the brief's parallel wiring is replaced). The wall switch is **disconnected from the mains completely** and wired only to PA7 (J1.10) and GND at 3.3 V; a switch that was in the mains before is re-wired with its two mains wires removed and capped. Plug relay contacts in **series** with the **live** wire. Neutral is never switched. The supervisor checks the new lamp wiring before the first power-up.
 6. Hands off the board and the relay module while mains is connected. Firmware is changed and flashed only with mains unplugged.
 7. **No mains during any layer test** (MCAL, HAL, SERVICE, APP tests). Mains is connected only at Stage 4.
 
