@@ -20,7 +20,7 @@ Status column: **have** = on the bench and used in a passed test; **to confirm**
 | Magnetic door switch | 1 | Two-wire reed sensor + magnet part, normally open (closes when the magnet is near); a push-button is the brief's fallback | DOR-01, DOR-02 | have |
 | 5 V relay module, 2 channels | 1 | SRD-05VDC-SL-C relays, contacts **10 A 250 VAC**, optocoupler inputs IN1/IN2, VCC/GND; usually active-low | LMP-01, PLG-01, SYS-02; `hardware_safety.md` §1.4, §4 | have |
 | External 5 V power supply | 1 | 5 V DC, **≥ 1 A** (load ≈ 250 mA: two relay coils 70–90 mA each, HC-05 ≤ 40 mA, LM35 < 0.1 mA) | Powers relays, LM35, HC-05; `pin_map.md` §5 | have |
-| 220 V lamp with manual switch | 1 set | Lamp + lamp holder + wall-type manual switch | LMP-01, LMP-02 (relay contacts in parallel with the switch) | to confirm |
+| 220 V lamp with manual switch | 1 set | Lamp + lamp holder + wall-type manual switch | LMP-01, LMP-02 (lamp on the relay only; the switch is read on PA7 at low voltage, lamp = app XOR switch, `docs/architecture.md` decision 47) | to confirm |
 | Power plug (socket) | 1 | 220 V wall socket, fed by a mains plug + cable | PLG-01 (relay in series with the live wire) | to confirm |
 | Panel | 1 | Board or enclosure to mount everything, wires hidden, mains terminals covered | Brief p. 1; `hardware_safety.md` §1.3 | to confirm |
 | Mobile phone | 1 | Android with classic Bluetooth | APP-01 … APP-06 | have |

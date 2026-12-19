@@ -8,7 +8,7 @@ Bluetooth-controlled home-appliance prototype built on a **TI EK-TM4C123GXL Laun
 
 | Feature | Summary | Requirement IDs |
 |---|---|---|
-| **220 V lamp control** | Switched from the app via `LAMP:1` / `LAMP:0` (`PA2` relay). Relay contacts are wired in **parallel** with the existing manual wall switch so manual control continues to work; the firmware reports the commanded relay state. | `REQ-LMP-01`, `REQ-LMP-02` |
+| **220 V lamp control** | Switched from the app via `LAMP:1` / `LAMP:0` (`PA2` relay) **and** from the wall switch, which is read at low voltage on `PA7`: lamp = app XOR switch, so either side can always turn the lamp on or off. The relay alone switches the lamp, so the firmware reports the real lamp state, and a flip of the wall switch is sent to the app as `LAMP:x` (team change to the brief's parallel wiring, [decision 47](docs/architecture.md)). | `REQ-LMP-01`, `REQ-LMP-02` |
 | **220 V power plug control** | Switched from the app via `PLUG:1` / `PLUG:0` (`PA3` relay). Relay contacts are wired in **series** with the live wire so OFF cuts mains power to the socket. | `REQ-PLG-01` |
 | **Door status & log** | Magnetic reed switch on `PA4` with internal pull-up and 30 ms debounce (3 × 10 ms). Emits `DOOR:OPEN` / `DOOR:CLOSED` on every change; the Android app logs each event with the phone's clock timestamp. | `REQ-DOR-01`, `REQ-DOR-02`, `REQ-DOR-03` |
 | **Room temperature** | LM35 sensor on `PE3` (`AIN0`, `ADC0`), sampled every 100 ms and averaged over 10 samples. Emits `TEMP:<t>` (one decimal, °C) every 1 s. | `REQ-TMP-01`, `REQ-TMP-02` |
@@ -27,6 +27,7 @@ All external modules run from an **external 5 V supply (≥ 1 A)** whose GND con
 | Lamp relay module | `IN1` | `PA2` | `J2.10` | Active-low, push-pull output; safe-start OFF at reset |
 | Plug relay module | `IN2` | `PA3` | `J2.9` | Active-low, push-pull output; safe-start OFF at reset |
 | Magnetic door switch | Wire A (other to GND) | `PA4` | `J2.8` | Input with internal pull-up; magnet near = low = `CLOSED` |
+| Manual lamp switch (lamp XOR) | Wire A (other to GND) | `PA7` | `J1.10` | Input with internal pull-up, 30 ms debounce; low voltage only, no mains on this switch |
 | LM35 temperature sensor | `OUT` | `PE3` (`AIN0`) | `J3.9` | Required filter: `280 Ω` series at LM35 `OUT`, `2.65 µF` from `PE3` side to GND, `100 nF` across `+Vs`/`GND` |
 | HC-05 Bluetooth | `TXD` | `PB0` (`U1Rx`) | `J1.3` | 9600 8N1; TXD idle measured at ~3.28 V (≤ 3.6 V pin limit), wired directly |
 | HC-05 Bluetooth | `RXD` | `PB1` (`U1Tx`) | `J1.4` | 3.3 V logic from LaunchPad |
@@ -45,7 +46,7 @@ The firmware is bare-metal, register-level Standard C arranged in four strict la
 ```
 APP      main.c   APPLIANCE   DOOR   CLIMATE   PROTO
 SERVICE  SCHED    CMD         MAVG   FMT               (hardware-free)
-HAL      RELAY    DOORSW      LM35   LED       BT
+HAL      RELAY    DOORSW      LAMPSW LM35      LED       BT
 MCAL     CLK      GPIO        UART   ADC       SYSTICK   NVIC
 Common   std_types.h   Bit_math.h   SYS_cfg.h   RINGBUF
 ```
@@ -125,7 +126,7 @@ The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`ap
 │   ├── lib/
 │   │   ├── Common/             # std_types.h, Bit_math.h, SYS_cfg.h, RINGBUF
 │   │   ├── MCAL/               # CLK, GPIO, UART, ADC, SYSTICK, NVIC, tm4c123gh6pm.h
-│   │   ├── HAL/                # RELAY, DOORSW, LM35, LED, BT
+│   │   ├── HAL/                # RELAY, DOORSW, LAMPSW, LM35, LED, BT, LCD
 │   │   └── Service/            # SCHED, CMD, MAVG, FMT
 │   ├── src/APP/                # main.c, APPLIANCE, DOOR, CLIMATE, PROTO
 │   ├── startup/                # startup_ewarm.c, tm4c123gh6pm.icf
