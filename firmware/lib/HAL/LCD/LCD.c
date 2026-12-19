@@ -29,12 +29,19 @@
  *   its cursor right by itself). After the last column the cursor is
  *   counted as unknown, so the next change sends an address first.
  *
- * Bus timing (HD44780U AC characteristics, VCC 4.5-5.5 V): RS and D4..D7
- *   are set before E rises (tAS >= 140 ns: each GPIO call takes about
- *   1 us); E high >= 450 ns (LCD_E_PULSE_LOOPS, about 1 us, the only
- *   busy-wait); the data stay after E falls (tH >= 10 ns) until the next
- *   nibble, and the E cycle (>= 1000 ns) is covered by the five pin
- *   writes between two pulses.
+ * Bus timing (HD44780U AC characteristics, VCC 4.5-5.5 V), with a wide
+ *   margin for 3.3 V signals on jumper wires (LCD_cfg.h): RS and D4..D7
+ *   settle >= 2 us before E rises (LCD_SETUP_LOOPS; tAS >= 140 ns); E high
+ *   >= 5 us (LCD_E_PULSE_LOOPS; PWEH >= 450 ns); the data stay after E
+ *   falls (tH >= 10 ns) until the next nibble. These two loops are the
+ *   only busy-waits (about 14 us per byte).
+ *
+ * Self-repair (decision 47): every LCD_RESYNC_PERIOD_TASKS calls (5 s)
+ *   the writer repeats the 4-bit handshake (0x3, 0x3, 0x3, 0x2, then 0x28,
+ *   0x0C, 0x06, 0x02 return home; no clear, so the text stays) and marks
+ *   every shown cell unknown, so the whole screen is sent again (about
+ *   0.4 s). A character spoiled by a bad contact, or a lost half-byte that
+ *   would garble everything after it, lasts at most 5 s.
  *
  * ASSUMPTION: 3.3 V logic levels into the 5 V LCD (decision 44, see
  *   LCD_cfg.h); verified by T-LCD-01.
@@ -59,10 +66,19 @@
 #error "LCD: LCD_POWER_ON_WAIT_TASKS must be >= 5 (>= 40 ms after power-up)"
 #endif
 
+#if (LCD_RESYNC_PERIOD_TASKS < 50U) || (LCD_RESYNC_PERIOD_TASKS > 65535U)
+#error "LCD: LCD_RESYNC_PERIOD_TASKS must be 50..65535"
+#endif
+
 /* States of the writer (docs/architecture.md 6.8). */
 #define LCD_STATE_POWER_WAIT    0U
 #define LCD_STATE_INIT          1U
 #define LCD_STATE_READY         2U
+#define LCD_STATE_RESYNC        3U
+
+/* Shown-buffer value that no wanted cell can have (LCD_u8WriteText stops
+   at '\0'): every cell then differs and is redrawn. */
+#define LCD_CELL_UNKNOWN        '\0'
 
 /* HD44780U instructions used outside the start-up table. */
 #define LCD_CMD_SET_ADDRESS     0x80U
@@ -87,6 +103,21 @@ static const u8 Global_au8InitStep[LCD_INIT_STEP_COUNT] =
     0x0CU                               /* display on, cursor off        */
 };
 
+/* Self-repair steps (every LCD_RESYNC_PERIOD_TASKS): the same handshake
+   without display off and clear, so the text stays on screen; return
+   home (0x02) undoes any display shift a garbled byte may have caused
+   and puts the cursor at 0x00. Nibbles first, as in the start-up. */
+#define LCD_RESYNC_STEP_COUNT   8U
+
+static const u8 Global_au8ResyncStep[LCD_RESYNC_STEP_COUNT] =
+{
+    0x03U, 0x03U, 0x03U, 0x02U,         /* 8-bit three times, then 4-bit */
+    0x28U,                              /* 4-bit bus, 2 lines, 5x8 dots  */
+    0x0CU,                              /* display on, cursor off        */
+    0x06U,                              /* cursor moves right, no shift  */
+    0x02U                               /* return home, cursor to 0x00   */
+};
+
 /* Data pins D4..D7, bit 0..3 of a nibble. */
 #define LCD_DATA_PIN_COUNT      4U
 
@@ -108,6 +139,7 @@ static u8 Global_u8Step;            /* wait calls, then start-up step index */
 static u8 Global_u8CursorRow;
 static u8 Global_u8CursorCol;
 static u8 Global_u8CursorKnown;     /* 0: the next character needs an address */
+static u16 Global_u16ReadyCalls;    /* calls since the last (re)synchronisation */
 
 /* One nibble on D4..D7 with the given RS, latched by an E pulse. */
 static void LCD_voidWriteNibble(u8 Copy_u8Rs, u8 Copy_u8Nibble)
@@ -122,7 +154,13 @@ static void LCD_voidWriteNibble(u8 Copy_u8Rs, u8 Copy_u8Nibble)
                              (GET_BIT(Copy_u8Nibble, Local_u8Bit) != 0U) ? GPIO_HIGH : GPIO_LOW);
     }
 
-    /* E high >= 450 ns (LCD_cfg.h); the only busy-wait of the driver. */
+    /* RS and data settle before E rises (LCD_cfg.h). */
+    for (Local_u32Loop = 0UL; Local_u32Loop < LCD_SETUP_LOOPS; Local_u32Loop++)
+    {
+    }
+
+    /* E high (LCD_cfg.h); with the setup above, the only busy-waits of the
+       driver. */
     GPIO_voidSetPinValue(LCD_E_PORT, LCD_E_PIN, GPIO_HIGH);
     for (Local_u32Loop = 0UL; Local_u32Loop < LCD_E_PULSE_LOOPS; Local_u32Loop++)
     {
@@ -137,7 +175,7 @@ static void LCD_voidWriteByte(u8 Copy_u8Rs, u8 Copy_u8Byte)
     LCD_voidWriteNibble(Copy_u8Rs, (u8)(Copy_u8Byte & 0x0FU));
 }
 
-static void LCD_voidFill(char Copy_aacBuffer[LCD_ROWS][LCD_COLS])
+static void LCD_voidFill(char Copy_aacBuffer[LCD_ROWS][LCD_COLS], char Copy_cValue)
 {
     u8 Local_u8Row;
     u8 Local_u8Col;
@@ -146,7 +184,7 @@ static void LCD_voidFill(char Copy_aacBuffer[LCD_ROWS][LCD_COLS])
     {
         for (Local_u8Col = 0U; Local_u8Col < LCD_COLS; Local_u8Col++)
         {
-            Copy_aacBuffer[Local_u8Row][Local_u8Col] = ' ';
+            Copy_aacBuffer[Local_u8Row][Local_u8Col] = Copy_cValue;
         }
     }
 }
@@ -224,12 +262,13 @@ void LCD_voidInit(void)
         GPIO_voidInitOutputPin(Global_au8DataPort[Local_u8Bit], Global_au8DataPin[Local_u8Bit], GPIO_LOW);
     }
 
-    LCD_voidFill(Global_aacWanted);
-    LCD_voidFill(Global_aacShown);
+    LCD_voidFill(Global_aacWanted, ' ');
+    LCD_voidFill(Global_aacShown, ' ');
     Global_u8CursorRow = 0U;
     Global_u8CursorCol = 0U;
     Global_u8CursorKnown = 0U;
     Global_u8Step = 0U;
+    Global_u16ReadyCalls = 0U;
     Global_u8State = LCD_STATE_POWER_WAIT;
 }
 
@@ -261,16 +300,50 @@ void LCD_voidTask(void)
             {
                 /* Clear (0x01) blanked the display and put the cursor at
                    0x00; 0x06 and 0x0C do not move it. */
-                LCD_voidFill(Global_aacShown);
+                LCD_voidFill(Global_aacShown, ' ');
                 Global_u8CursorRow = 0U;
                 Global_u8CursorCol = 0U;
                 Global_u8CursorKnown = 1U;
+                Global_u16ReadyCalls = 0U;
                 Global_u8State = LCD_STATE_READY;
             }
             break;
 
         case LCD_STATE_READY:
-            LCD_voidUpdateOneCell();
+            Global_u16ReadyCalls++;
+            if (Global_u16ReadyCalls >= LCD_RESYNC_PERIOD_TASKS)
+            {
+                /* Self-repair (LCD_cfg.h): the handshake starts next call. */
+                Global_u16ReadyCalls = 0U;
+                Global_u8Step = 0U;
+                Global_u8State = LCD_STATE_RESYNC;
+            }
+            else
+            {
+                LCD_voidUpdateOneCell();
+            }
+            break;
+
+        case LCD_STATE_RESYNC:
+            if (Global_u8Step < LCD_INIT_NIBBLE_STEPS)
+            {
+                LCD_voidWriteNibble(LCD_RS_COMMAND, Global_au8ResyncStep[Global_u8Step]);
+            }
+            else
+            {
+                LCD_voidWriteByte(LCD_RS_COMMAND, Global_au8ResyncStep[Global_u8Step]);
+            }
+            Global_u8Step++;
+            if (Global_u8Step >= LCD_RESYNC_STEP_COUNT)
+            {
+                /* Return home put the cursor at 0x00; what the LCD shows is
+                   not trusted any more, so every cell is sent again. */
+                LCD_voidFill(Global_aacShown, LCD_CELL_UNKNOWN);
+                Global_u8CursorRow = 0U;
+                Global_u8CursorCol = 0U;
+                Global_u8CursorKnown = 1U;
+                Global_u8State = LCD_STATE_READY;
+            }
             break;
 
         default:
@@ -303,7 +376,7 @@ u8 LCD_u8WriteText(u8 Copy_u8Row, u8 Copy_u8Col, const char *Copy_pcText)
 
 void LCD_voidClear(void)
 {
-    LCD_voidFill(Global_aacWanted);
+    LCD_voidFill(Global_aacWanted, ' ');
 }
 
 u8 LCD_u8IsReady(void)
