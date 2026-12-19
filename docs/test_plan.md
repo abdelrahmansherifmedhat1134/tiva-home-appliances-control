@@ -76,14 +76,15 @@ Parts: the LCD wired as `pin_map.md` §1.1 and §5 (5 V supply, common GND, RW o
 
 | Step | Action | Expected | Result |
 |---|---|---|---|
-| T-LCD-01 | Power the 5 V supply, flash `test_lcd`, reset; turn the contrast potentiometer until the text is sharp | Within 0.5 s of reset row 1 shows `LCD test`, row 2 shows `t=0` counting up; characters are clear at 3.3 V logic levels (decision 44) | |
+| T-LCD-01 | Power the 5 V supply, flash `test_lcd`, reset; turn the contrast potentiometer until the text is sharp | Within 0.5 s of reset row 1 shows `LCD test`, row 2 shows `t=0` counting up; characters are clear at 3.3 V logic levels (decision 44) | FAIL (2026-12-19): text readable but single wrong characters (a stray `8` after the count); `app_lcd` showed a fully garbled screen. Fixed by decision 47 (longer bus timing, 5 s self-repair) and a check of the LCD header contacts; run again |
 | T-LCD-02 | (automatic) start-up state machine | `LCD_u8IsReady()` is 0 right after `LCD_voidInit()` and 1 after at most 20 task calls (200 ms) → `[PASS] LCD: ready` | |
 | T-LCD-03 | (automatic) argument checks | `LCD_u8WriteText` returns `LCD_INVALID` for row 2, column 16 and a null text, `LCD_OK` for row 1 column 15 → `[PASS] LCD: arguments` | |
-| T-LCD-04 | Watch row 2 for 10 s | `t=` counter goes up by one each second; no flicker, no stray characters | |
+| T-LCD-04 | Watch row 2 for 10 s | `t=` counter goes up by one each second; no flicker, no stray characters | FAIL (2026-12-19): a stray `p` before `10`; run again after decision 47 |
 | T-LCD-05 | Test writes `Temp: 27.5` + degree sign + `C` in row 1 | Degree sign visible after `27.5` (LCD ROM code `0xDF`, `DISPLAY_DEGREE_CHAR`) | |
-| T-LCD-06 | Test writes a 20-character text in row 1 from column 10 | Only its first 6 characters appear, in columns 10–15; row 2 is unchanged (no wrap) | |
+| T-LCD-06 | Test writes a 20-character text in row 1 from column 10 | Only its first 6 characters appear, in columns 10–15; row 2 is unchanged (no wrap) | PASS (2026-12-19): row 2 kept `t=235`, no letters |
 | T-LCD-07 | Press RESET 5 times, with the LCD powered all the time | Each time the start-up text is back within 0.5 s, no garbage or black boxes (decision 43) | |
-| T-LCD-08 | Build `test_lcd` and `app` | 0 errors, 0 warnings | |
+| T-LCD-08 | Build `test_lcd` and `app` | 0 errors, 0 warnings | PASS (2026-12-19, all 11 configurations) |
+| T-LCD-09 | (self-repair, decision 47) Run `test_lcd` or `app_lcd`; pull the E wire (J1.9) out for a moment and push it back, or wiggle a data wire | The screen may show garbage for a moment; within 5 s it shows the right text again, with no blank flash every 5 s | |
 
 ## 5. APP — `test_app` (Stage 3, low-voltage load, Bluetooth terminal)
 
