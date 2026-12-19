@@ -8,6 +8,10 @@
  *          modules in the safe-start order (REQ-SYS-02), enables global
  *          interrupts, and runs the cooperative super-loop dispatching the
  *          10 ms, 100 ms, and 1 s scheduler tasks (REQ-SYS-03).
+ *          Bonus LCD (REQ LCD-01..04): built only when APP_LCD_ENABLE is 1,
+ *          which the IAR configuration "app_lcd" defines (preprocessor
+ *          symbol). Configuration "app" leaves it 0: the application
+ *          without the LCD, identical to the version before the bonus.
  *****************************************************************************/
 
 #include "std_types.h"
@@ -30,6 +34,20 @@
 #include "CLIMATE.h"
 #include "PROTO.h"
 
+/* 1 = bonus LCD on (IAR configuration app_lcd), 0 = off (app). */
+#ifndef APP_LCD_ENABLE
+#define APP_LCD_ENABLE 0
+#endif
+
+#if (APP_LCD_ENABLE != 0) && (APP_LCD_ENABLE != 1)
+#error "main: APP_LCD_ENABLE must be 0 or 1"
+#endif
+
+#if APP_LCD_ENABLE == 1
+#include "LCD.h"
+#include "DISPLAY.h"
+#endif
+
 int main(void)
 {
     u32 Local_u32Now;
@@ -44,11 +62,17 @@ int main(void)
     DOORSW_voidInit();
     LM35_voidInit();
     BT_voidInit();
+#if APP_LCD_ENABLE == 1
+    LCD_voidInit();                 /* pins low, start-up armed; never waits */
+#endif
 
     APPLIANCE_voidInit();
     DOOR_voidInit();
     CLIMATE_voidInit();             /* bounded blocking LM35 seed */
     PROTO_voidInit();
+#if APP_LCD_ENABLE == 1
+    DISPLAY_voidInit();             /* "Temp: --.-" until the first second */
+#endif
 
     SYSTICK_voidInit();
     SCHED_voidInit(SYSTICK_u32GetTick());
@@ -62,6 +86,9 @@ int main(void)
         {
             DOOR_voidTask();
             PROTO_voidTask();
+#if APP_LCD_ENABLE == 1
+            LCD_voidTask();         /* REQ LCD-04: at most one byte */
+#endif
         }
         if (SCHED_u8IsDue(SCHED_TASK_100MS, Local_u32Now) == SCHED_DUE)
         {
@@ -71,6 +98,9 @@ int main(void)
         {
             CLIMATE_voidSecondTask();
             PROTO_voidSecondTask();
+#if APP_LCD_ENABLE == 1
+            DISPLAY_voidSecondTask();   /* after CLIMATE: same TEMP value */
+#endif
         }
     }
 }
