@@ -14,7 +14,7 @@ Prices are unit prices in Egyptian pounds (EGP), taken from the online listings 
 | Magnetic door switch | 1 | Two-wire reed switch + magnet (closed when magnet near), MC-38 type | Door open/closed sensor on `PA4` (`DOR-01`, `DOR-02`) | 65 | Ampere Electronics, Flux Electronix |
 | 2-channel 5 V relay module | 1 | Optocoupler-isolated, active-low, SRD-05VDC-SL-C (`10 A 250 VAC`) | Switches 220 V lamp (`PA2`) and 220 V plug (`PA3`) | 60 | Baymax e-store, Amazon.eg |
 | External 5 V DC supply | 1 | `5 V DC`, `>= 1 A` (total module load ~250 mA); 5 V 2 A adapter | Powers relay coils, LM35, and Bluetooth module | 70 | Ekostra |
-| 220 V lamp + manual switch | 1 set | Mains lamp, holder, and wall-type manual switch | Lamp switched by the lamp relay; the switch is read on `PA7` at low voltage, lamp = app XOR switch (`LMP-01`, `LMP-02`) | ≈ 80 (LED bulb 55 + switch 25; holder n/a) | Venus catalogue, Bticino price list |
+| 220 V lamp + manual switch | 1 set | Mains lamp, holder, and wall-type manual switch | Controlled in parallel by lamp relay (`LMP-01`, `LMP-02`) | ≈ 80 (LED bulb 55 + switch 25; holder n/a) | Venus catalogue, Bticino price list |
 | 220 V power socket + plug | 1 | Wall socket fed via mains plug and cable | Controlled in series on live wire by plug relay (`PLG-01`) | ≈ 9 (socket; plug and cable n/a) | Bticino price list |
 | Mounting panel / enclosure | 1 | Panel board with covered mains terminal blocks | Houses hardware, hides wires, isolates mains screws | n/a | team-made |
 | Android mobile phone | 1 | Android (API 24+) running Home Control (`app/`) | User interface, alert display, and timestamped door log | — | team member's own phone |

@@ -15,10 +15,7 @@ sealed interface BoardMessage {
     data class Door(val open: Boolean) : BoardMessage
     data class Alarm(val active: Boolean) : BoardMessage
 
-    /**
-     * LAMP:x and PLUG:x come in the STATUS? reply (relay state). LAMP:x also
-     * comes alone when the wall switch toggles the lamp (lamp XOR, decision 47).
-     */
+    /** LAMP:x and PLUG:x appear only in the STATUS? reply (relay state). */
     data class Lamp(val on: Boolean) : BoardMessage
     data class Plug(val on: Boolean) : BoardMessage
 

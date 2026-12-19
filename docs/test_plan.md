@@ -113,7 +113,7 @@ These steps are also the demo-video script, in the order of the brief.
 |---|---|---|---|
 | AT-01 | Power up board and modules, open the app, connect | App connects, sends `STATUS?`, shows lamp, plug, door, temperature, alarm state; both relays off | PASS (2026-12-05) |
 | AT-02 | App lamp switch ON, then OFF | Lamp lights / goes off; app switch follows the `ACK:` | PASS (2026-12-05) |
-| AT-03 | Relay OFF: use the manual switch on and off; then relay ON with the manual switch off | Manual switch lights the lamp with the relay off; relay lights it with the switch off (parallel wiring) | PASS (2026-12-05), with the parallel wiring; replaced by AT-14/15 since the lamp XOR (decision 47) |
+| AT-03 | Relay OFF: use the manual switch on and off; then relay ON with the manual switch off | Manual switch lights the lamp with the relay off; relay lights it with the switch off (parallel wiring) | PASS (2026-12-05) |
 | AT-04 | App plug switch ON, then OFF, with a lamp/charger in the plug; measure with a tester at OFF | Load runs only when ON; **no voltage at the socket when OFF** | PASS (2026-12-05) |
 | AT-05 | Open and close the door | App door label follows within 0.1 s | PASS (2026-12-05) |
 | AT-06 | Watch the temperature 10 s, then warm the LM35 | Value refreshes every second; rises when warmed | PASS (2026-12-05) |
@@ -124,8 +124,6 @@ These steps are also the demo-video script, in the order of the brief.
 | AT-11 | Reset the board with the lamp on | Lamp goes off and stays off until a new command; app sees `TEMP:` resume | PASS (2026-12-05) |
 | AT-12 | Run for 10 minutes | No freeze; `TEMP:` every second throughout | PASS (2026-12-05) |
 | AT-13 | (LCD bonus) Watch the LCD and the app for 10 s, then warm the LM35 | LCD shows the app's temperature averaged over 3 s, refreshed every 3 s; both rise together | |
-| AT-14 | (Lamp XOR, decision 47; first at Stage 3 with the LED load, then with the lamp) Reset with the wall switch in either position; flip it; send `LAMP:0` from the app; flip it again; send `LAMP:1`; flip it once more | Lamp stays OFF after reset whatever the switch position; each flip toggles the lamp and the app's lamp switch follows within 1 s (`LAMP:x` line); `LAMP:0` turns it off even with the switch still in its "on" position; `LAMP:1` turns it on; `STATUS?` always reports the real lamp state | |
-| AT-15 | (Lamp XOR) Flip the wall switch slowly and with a bounce (half-press) 10 times | Exactly one lamp toggle per real flip; a bounce shorter than 30 ms never toggles it | |
 
 ## 7. Traceability
 
@@ -136,7 +134,7 @@ These steps are also the demo-video script, in the order of the brief.
 | SYS-03 non-blocking | SYSTICK, SCHED, UART rings, all tasks | T-MCAL-07, T-SRV-02, T-APP-04, AT-12 |
 | SYS-04 one clock define | `SYS_cfg.h`, CLK, UART, SYSTICK | T-MCAL-01/02/07 |
 | LMP-01 lamp command | PROTO, CMD, APPLIANCE, RELAY | T-HAL-02, T-APP-02, AT-02 |
-| LMP-02 manual switch keeps working (team change: switch XOR app, decision 47) | LAMPSW, APPLIANCE, PROTO, RELAY; switch on PA7 at low voltage | AT-14, AT-15 (AT-03 for the earlier parallel wiring) |
+| LMP-02 parallel manual switch | hardware wiring; relay state reported | AT-03 |
 | PLG-01 plug command, no power when off | PROTO, CMD, APPLIANCE, RELAY; series wiring | T-HAL-02, T-APP-02, AT-04 |
 | DOR-01 door from PA4 | DOORSW, GPIO | T-MCAL-05, T-HAL-03 |
 | DOR-02 debounced, every change sent | DOORSW, DOOR, PROTO | T-HAL-04, T-APP-05, AT-05 |
