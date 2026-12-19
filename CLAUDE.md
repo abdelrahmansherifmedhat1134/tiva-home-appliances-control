@@ -188,7 +188,7 @@ Small project: state the flash/RAM figures in `architecture.md` after the build.
 
 ### LCD display (bonus) — REQ-LCD
 - **LCD-01** 16×2 HD44780-compatible character LCD on a 4-bit parallel bus, no I2C: RS PA5, E PA6, D4–D7 PC4–PC7, RW tied to GND (write-only). Powered from the external 5 V supply; pins only in `LCD_cfg.h`.
-- **LCD-02** Row 1 shows the room temperature, the same averaged value as `TEMP:`, refreshed every second (`Temp: 27.5°C`).
+- **LCD-02** Row 1 shows the room temperature, the average of the `TEMP:` values of the last 3 seconds, refreshed every 3 seconds so the digits do not jitter (`Temp: 27.5°C`; period `DISPLAY_TEMP_PERIOD_S`, `docs/architecture.md` decision 46).
 - **LCD-03** Row 2 shows the limit and the alarm state (`Lim:30C` … `HIGH` / `OK`).
 - **LCD-04** Non-blocking: the driver sends at most one byte per 10 ms task call (start-up sequence included) and never reads the busy flag. Nothing else waits for the LCD; the Bluetooth protocol is unchanged.
 

@@ -17,20 +17,22 @@ Status: final (matches integrated Phase 3 project). Reference for building, flas
 - Workspace `firmware/home_ctrl.eww`, project `firmware/home_ctrl.ewp` (debugger settings in `home_ctrl.ewd`).
 - Device: **TexasInstruments TM4C123GH6PM**. Debugger driver: **TI Stellaris** (on-board ICDI). Flash loader: `FlashTC4_H6_o.board` (256 KB).
 - Startup and linker files: `firmware/startup/startup_ewarm.c` (vector table, `Reset_Handler` → IAR `__iar_program_start` → `main`), `firmware/startup/tm4c123gh6pm.icf` (flash 256 KB at `0x0000_0000`, SRAM 32 KB at `0x2000_0000`, 2 KB stack, no heap).
-- Include paths: `lib/Common`, `lib/Common/RINGBUF`, `lib/MCAL` (vendor header), one folder per MCAL module (`lib/MCAL/CLK`, `GPIO`, `NVIC`, `SYSTICK`, `UART`, `ADC`) and one folder per HAL module (`lib/HAL/LED`, `RELAY`, `DOORSW`, `LM35`, `BT`). The same list is in `firmware/compile_flags.txt` for clangd.
-- Source exclusion: the MCAL and RINGBUF `.c` files are built in `app`, `test_mcal`, `diag_adc` and `test_hal`, and excluded from `test_base` and `spike` (those two are register-level and define their own `SysTick_Handler`). The HAL `.c` files are built in `app` and `test_hal` only.
+- Include paths: `lib/Common`, `lib/Common/RINGBUF`, `lib/MCAL` (vendor header), one folder per MCAL module (`lib/MCAL/CLK`, `GPIO`, `NVIC`, `SYSTICK`, `UART`, `ADC`) and one folder per HAL module (`lib/HAL/LED`, `RELAY`, `DOORSW`, `LM35`, `BT`, `LCD`). The same list is in `firmware/compile_flags.txt` for clangd.
+- Source exclusion: the MCAL and RINGBUF `.c` files are built in `app`, `test_mcal`, `diag_adc` and `test_hal`, and excluded from `test_base` and `spike` (those two are register-level and define their own `SysTick_Handler`). The HAL `.c` files are built in `app` and `test_hal` only; `LCD.c` (bonus) in `app` and `test_lcd` only.
 - Compiler: language conformance **Standard** (IAR extensions off; only `startup_ewarm.c` enables them with `#pragma language=extended`), warnings are errors, diagnostic `Pe001` suppressed (the unedited vendor header `tm4c123gh6pm.h` has no newline at its end; in "Strict" conformance this is an error that cannot be suppressed). Linker: warnings are errors. No semihosting.
 - Build configurations (each compiles only its own `main` file; output in `firmware/build/<configuration>/`):
 
 | Configuration | Main file | Purpose |
 |---|---|---|
-| `app` | `src/APP/main.c` | The application. |
+| `app` | `src/APP/main.c` | The application, without the bonus LCD. |
+| `app_lcd` | `src/APP/main.c` | The application with the bonus LCD: clone of `app` with the preprocessor symbol `APP_LCD_ENABLE=1`, which adds `LCD_voidInit`/`LCD_voidTask` and `DISPLAY` to `main.c`; `DISPLAY.c` is built only here. |
 | `test_base` | `test_mains/test_base.c` | Phase 0 board smoke test. |
 | `spike` | `test_mains/spike_blink.c` | Phase 0 toolchain spike (PF1 blink). |
 | `test_mcal` | `test_mains/test_mcal.c` | MCAL bench test T-MCAL-01 … 11 (`test_plan.md` §2); options cloned from `test_base`. |
 | `diag_adc` | `test_mains/diag_adc.c` | ADC clock diagnostic: tries five ADC clock set-ups and prints the registers (found that the ADC needs the PLL powered, architecture.md decision 24). |
 | `diag_lm35` | `test_mains/diag_lm35.c` | LM35 / PE3 diagnostic: PE3 to GND, PE3 to 3.3 V, then the live LM35 in bursts or 1 Hz continuous windows (found the LM35 output filter, `problems_log.md` 2026-12-05). |
 | `test_hal` | `test_mains/test_hal.c` | HAL bench test T-HAL-01 … 11 (`test_plan.md` §4), run by stage (start menu: all, or Stage 1, 2 or 3); options cloned from `test_mcal`. |
+| `test_lcd` | `test_mains/test_lcd.c` | Bonus LCD bench test T-LCD-01 … 08 (`test_plan.md` §4.1); options cloned from `test_hal`; builds what `test_hal` builds plus `LCD.c`, with `test_lcd.c` as its main file. |
 | `test_service` | `test_mains/test_service.c` | SERVICE layer bench test (T-SRV-01..09). |
 | `test_app` | `test_mains/test_app.c` | APP layer bench test (T-APP-01..12). |
 | `test_<layer>` | `test_mains/test_<layer>.c` | One per layer, added with the layer. |

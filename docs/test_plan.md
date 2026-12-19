@@ -103,7 +103,7 @@ Parts: the LCD wired as `pin_map.md` §1.1 and §5 (5 V supply, common GND, RW o
 | T-APP-10 | Send `LAMP:1` with `\r\n` ending (terminal setting CR+LF) | `ACK:LAMP:1` | PASS (2026-12-05) |
 | T-APP-11 | (automatic) CLIMATE evaluation: limit 30, temps 29.9 / 30.0 / 30.1 / 30.0 | alarm 0 / 0 / 1 / 0, events only on change → `[PASS]` | PASS (2026-12-05) |
 | T-APP-12 | Build `test_app` and `app` | 0 errors, 0 warnings | PASS (2026-12-05) |
-| T-APP-13 | (LCD bonus) With the LCD connected, watch the LCD and the Bluetooth terminal for 10 s, then send `LIMIT:<room − 2>` and `LIMIT:<room + 5>` | LCD row 1 shows the same value as the `TEMP:` line of the same second; row 2 shows the new limit within 1 s, `HIGH` while `ALARM:1`, `OK` after `ALARM:0` | |
+| T-APP-13 | (LCD bonus) With the LCD connected, watch the LCD and the Bluetooth terminal for 10 s, then send `LIMIT:<room − 2>` and `LIMIT:<room + 5>` | LCD row 1 changes once every 3 s and shows the average of the last three `TEMP:` lines (within 0.1 °C); row 2 shows the new limit within 1 s, `HIGH` while `ALARM:1`, `OK` after `ALARM:0` | |
 
 ## 6. Acceptance — `app` with the phone app (Stage 4, mains connected after the supervisor's check)
 
@@ -123,7 +123,7 @@ These steps are also the demo-video script, in the order of the brief.
 | AT-10 | Turn Bluetooth off on the phone, change the door state, reconnect | App reconnects, `STATUS?` shows the current state; log kept | PASS (2026-12-05) |
 | AT-11 | Reset the board with the lamp on | Lamp goes off and stays off until a new command; app sees `TEMP:` resume | PASS (2026-12-05) |
 | AT-12 | Run for 10 minutes | No freeze; `TEMP:` every second throughout | PASS (2026-12-05) |
-| AT-13 | (LCD bonus) Watch the LCD and the app for 10 s, then warm the LM35 | LCD shows the same temperature as the app, refreshed every second; both rise together | |
+| AT-13 | (LCD bonus) Watch the LCD and the app for 10 s, then warm the LM35 | LCD shows the app's temperature averaged over 3 s, refreshed every 3 s; both rise together | |
 
 ## 7. Traceability
 
@@ -150,7 +150,7 @@ These steps are also the demo-video script, in the order of the brief.
 | COM-04 `ACK:` | PROTO | T-APP-02/06/07 |
 | APP-01 … APP-06 | Android app | AT-01 … AT-10 |
 | LCD-01 LCD on PA5, PA6, PC4–PC7 (bonus) | LCD, GPIO; `pin_map.md` §1.1 | T-LCD-01 |
-| LCD-02 temperature on the LCD each second | DISPLAY, CLIMATE, FMT, LCD | T-LCD-05, T-APP-13, AT-13 |
+| LCD-02 temperature on the LCD (3 s average, every 3 s) | DISPLAY, CLIMATE, FMT, LCD | T-LCD-05, T-APP-13, AT-13 |
 | LCD-03 limit and alarm on row 2 | DISPLAY, CLIMATE, FMT, LCD | T-APP-13 |
 | LCD-04 non-blocking, protocol unchanged | LCD (one byte per 10 ms call), SCHED | T-LCD-02/04/06/07, AT-12 |
 | DEL-02 demo video | — | Section 6 order is the video script |

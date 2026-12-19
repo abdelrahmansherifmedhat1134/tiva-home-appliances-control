@@ -149,8 +149,8 @@ SERVICE modules are pure C with no hardware access and no standard-library depen
 
 Only `PROTO` sends on the link; the other APP modules report through get-functions and events that `PROTO` reads (`DOOR_u8GetEvent(*state)`, `CLIMATE_u8GetAlarmEvent(*alarm)`: return 1 once per change).
 
-`DISPLAY` (bonus, LCD-02/03) builds both rows each second, after `CLIMATE_voidSecondTask`, and hands them to `LCD_u8WriteText`; it never sends on the Bluetooth link, so the protocol is unchanged. Each row is padded with spaces to 16 characters, so an old longer text never stays on screen:
-- row 1: `Temp: 27.5` + degree sign + `C`: the same `CLIMATE_s16GetTempX10()` value that `PROTO` sends as `TEMP:` in the same second, formatted by `FMT_u8TempX10ToText`; the degree sign is the LCD ROM code `0xDF` (`DISPLAY_DEGREE_CHAR`, `DISPLAY_cfg.h`);
+`DISPLAY` (bonus, LCD-02/03) is called each second, after `CLIMATE_voidSecondTask`, and hands the rows to `LCD_u8WriteText`; it never sends on the Bluetooth link, so the protocol is unchanged. Each row is padded with spaces to 16 characters, so an old longer text never stays on screen:
+- row 1: `Temp: 27.5` + degree sign + `C`: the sum of the `CLIMATE_s16GetTempX10()` values that `PROTO` sends as `TEMP:` in the seconds of the period, averaged over `DISPLAY_TEMP_PERIOD_S` = 3 seconds and rewritten once per period, so the digits change at most every 3 s (decision 46); formatted by `FMT_u8TempX10ToText`; the degree sign is the LCD ROM code `0xDF` (`DISPLAY_DEGREE_CHAR`, `DISPLAY_cfg.h`);
 - row 2: `Lim:30C` from column 0 (`FMT_u8S16ToText` of `CLIMATE_s16GetLimit()`), and `HIGH` or `  OK` in columns 12–15 from `CLIMATE_u8GetAlarm()`.
 
 `DISPLAY_voidInit` writes `Temp: --.-` and the default limit, shown until the first second. The longest texts fit: `Temp: -3276.8` + `°C` is 15 characters; `Lim:-32768C` is 11.
@@ -170,7 +170,7 @@ Only `PROTO` sends on the link; the other APP modules report through get-functio
 | 100 ms | `CLIMATE_voidSampleTask()` | take the last LM35 result into the average, start the next conversion |
 | 1 s | `CLIMATE_voidSecondTask()` | compute the average, evaluate the alarm |
 | 1 s | `PROTO_voidSecondTask()` | send `TEMP:xx.x`; toggle the blue LED (heartbeat) |
-| 1 s | `DISPLAY_voidSecondTask()` (bonus) | write the temperature, limit and alarm rows into the LCD buffer |
+| 1 s | `DISPLAY_voidSecondTask()` (bonus) | write the limit and alarm row into the LCD buffer; every 3rd call also the temperature row (3 s average) |
 
 Periods are named constants in `SCHED_cfg.h` (`SCHED_PERIOD_10MS_MS`, …), sample count and period in `CLIMATE_cfg.h`.
 
@@ -326,6 +326,8 @@ Figures from the IAR map files (`firmware/build/<configuration>/List/<configurat
 |---|---|---|---|---|
 | `test_mcal` | 8 014 B | 3 086 B | 2 684 B | all MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
 | `test_hal` | 10 053 B | 7 039 B | 2 683 B | all HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + test state |
+| `test_lcd` | 5 503 B | 2 817 B | 2 660 B | LCD (bonus) bench test: all HAL and MCAL modules + RINGBUF + test text (unused HAL code dropped by the linker); RAM = 2 048 B stack + 336 B UART rings + LCD buffers (2 × 2 × 16 B) and state + test state |
+| `app_lcd` | 6 856 B | 896 B | 2 591 B | application with the bonus LCD: `app` + `LCD` + `DISPLAY` (`APP_LCD_ENABLE=1`); 7 752 B flash, RAM = `app` + LCD buffers and state + DISPLAY average |
 | `test_service` | 7 328 B | 2 968 B | 2 596 B | all SERVICE modules + RINGBUF + LED + MCAL + test text; RAM = 2 048 B stack + 336 B UART rings + test/CMD state |
 | `test_app` | 8 111 B | 4 081 B | 2 684 B | all APP, SERVICE, HAL and MCAL modules + RINGBUF + test text; RAM = 2 048 B stack + 336 B UART rings + APP/test state |
 | `app` | 5 528 B | 836 B | 2 517 B | integrated application (`main.c`, APP, SERVICE, HAL, MCAL, RINGBUF); 6 364 B flash total, RAM = 2 048 B stack + 336 B UART rings + 133 B ring descriptors and module state |
@@ -350,7 +352,7 @@ LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B o
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–45 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–46 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -398,4 +400,5 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 42 | LCD update method | Wanted and shown buffers; send only changed cells | Each call stays about 20 µs; a full redraw takes 0.34 s, well inside the 1 s update. |
 | 43 | LCD start-up | Initialisation by instruction (HD44780U data sheet, 4-bit) at every start, run as a state machine from the 10 ms task | Recovers a display that stayed powered through a board reset; nothing blocks during init. |
 | 44 | 3.3 V logic into a 5 V LCD | Drive RS, E, D4–D7 directly. `/* ASSUMPTION */` until T-LCD-01 | HD44780U VIH1 ≥ 2.2 V at 5 V; if the module's controller needs more, add a 74HCT245 at 5 V or use a 3.3 V module; the pins do not change. |
-| 45 | LCD content | Row 1 temperature (same value as `TEMP:`), row 2 limit and `HIGH`/`OK`, rewritten every second by APP `DISPLAY` | The bonus asks for the temperature; the limit and alarm already exist in `CLIMATE` and fill row 2 at no cost. No Bluetooth message is added or changed. |
+| 45 | LCD content | Row 1 temperature (same value as `TEMP:`), row 2 limit and `HIGH`/`OK`, written by APP `DISPLAY` (row 1 every 3 s, decision 46; row 2 each second) | The bonus asks for the temperature; the limit and alarm already exist in `CLIMATE` and fill row 2 at no cost. No Bluetooth message is added or changed. |
+| 46 | LCD temperature refresh | Row 1 shows the average of the last `DISPLAY_TEMP_PERIOD_S` = 3 per-second `TEMP:` values (30 LM35 samples) and changes once per 3 s; row 2 still follows each second | A 0.1 °C wobble of the 1 s average would flick the last digit every second; 3 s keeps the display steady and still follows a change. The alarm on row 2 and the `TEMP:`/`ALARM:` messages keep their 1 s timing. |
