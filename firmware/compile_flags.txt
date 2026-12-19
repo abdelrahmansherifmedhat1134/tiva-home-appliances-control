@@ -20,6 +20,7 @@
 -Ilib/HAL/DOORSW
 -Ilib/HAL/LM35
 -Ilib/HAL/BT
+-Ilib/HAL/LCD
 -Ilib/Service/SCHED
 -Ilib/Service/CMD
 -Ilib/Service/MAVG
@@ -28,3 +29,4 @@
 -Isrc/APP/DOOR
 -Isrc/APP/CLIMATE
 -Isrc/APP/PROTO
+-Isrc/APP/DISPLAY
