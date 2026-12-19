@@ -23,6 +23,7 @@
 #include "RELAY.h"
 #include "LED.h"
 #include "DOORSW.h"
+#include "LAMPSW.h"
 #include "LM35.h"
 #include "BT.h"
 
@@ -60,6 +61,7 @@ int main(void)
     RELAY_voidInit();               /* REQ-SYS-02: safe start OFF right after clock */
     LED_voidInit();
     DOORSW_voidInit();
+    LAMPSW_voidInit();              /* manual lamp switch, PA7 (decision 47) */
     LM35_voidInit();
     BT_voidInit();
 #if APP_LCD_ENABLE == 1
@@ -85,6 +87,7 @@ int main(void)
         if (SCHED_u8IsDue(SCHED_TASK_10MS, Local_u32Now) == SCHED_DUE)
         {
             DOOR_voidTask();
+            APPLIANCE_voidTask();   /* lamp = app XOR manual switch */
             PROTO_voidTask();
 #if APP_LCD_ENABLE == 1
             LCD_voidTask();         /* REQ LCD-04: at most one byte */

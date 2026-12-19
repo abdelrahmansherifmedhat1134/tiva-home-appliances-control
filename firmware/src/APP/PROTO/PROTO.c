@@ -136,6 +136,7 @@ void PROTO_voidTask(void)
     u8    Local_u8Count;
     u8    Local_u8Byte = 0U;
     u8    Local_u8Door = DOOR_STATE_UNKNOWN;
+    u8    Local_u8Lamp = APPLIANCE_OFF;
     u8    Local_u8Alarm = CLIMATE_ALARM_OFF;
     CMD_t Local_stCmd;
 
@@ -152,6 +153,13 @@ void PROTO_voidTask(void)
             CMD_voidParse(&Local_stCmd);
             PROTO_voidDispatchCmd(&Local_stCmd);
         }
+    }
+
+    /* 1b. Lamp toggled by the manual switch: report the new lamp state with
+       the LAMP:x line of the STATUS? reply (REQ-LMP-02, decision 47). */
+    if (APPLIANCE_u8GetLampEvent(&Local_u8Lamp) != 0U)
+    {
+        PROTO_voidSend2("LAMP:", (Local_u8Lamp == APPLIANCE_ON) ? "1" : "0");
     }
 
     /* 2. Forward debounced door transitions in order (REQ-DOR-02). */
