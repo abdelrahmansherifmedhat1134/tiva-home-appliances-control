@@ -20,10 +20,11 @@ The board and the app must do:
 | 4 | Show the room temperature in the app, refreshed every second, read from an LM35. |
 | 5 | The user sets a temperature limit in the app. Above the limit the app shows an alert. |
 | 6 | The app saves the time of every door opening and closing and shows the list (time = phone clock). |
+| B | **Bonus:** show the room temperature on an LCD module. Built as a 16×2 character LCD on a 4-bit parallel bus (no I2C), on free header pins (Section 7). |
 
 The project is graded on a **working, demonstrable prototype that follows the fixed pin map and protocol exactly** (one test rig checks every team), plus the report and the video. It is also a portfolio piece: the previous project (ATmega32 smart home) set the quality bar — layered architecture, non-blocking timing, requirement traceability, per-layer test programs, honest documentation. This project must meet that bar on real hardware, scaled to its smaller scope.
 
-**Scope rule: build exactly what the brief asks, and make it solid. Do not add features, messages, pins or modules that the brief does not list.** Extras can only break the test rig. Anything cheap that makes a required feature more reliable is allowed (Section 9).
+**Scope rule: build exactly what the brief asks, and make it solid. Do not add features, messages, pins or modules that the brief does not list.** Extras can only break the test rig. Anything cheap that makes a required feature more reliable is allowed (Section 9). The bonus LCD (row B, REQ-LCD) is the one extra the team chose: it adds pins and modules but no Bluetooth message, and the fixed pin map stays unchanged.
 
 ---
 
@@ -123,7 +124,7 @@ Every team member must be able to understand the whole project, including the pa
 - Common headers live in `firmware/lib/Common/`: `std_types.h`, `Bit_math.h`, `SYS_cfg.h` (holds `SYSCLK_HZ`).
 - Interrupts: handlers use the exact names from the startup file (`SysTick_Handler`, `UART1_Handler`, …). Handlers do no real work. The callback pattern (MCAL stores a pointer, the layer above registers it with `MOD_voidSetCallBack_X`) is allowed but not used in this project: no module above MCAL needs to run inside an interrupt (`docs/architecture.md` decision 19).
 - Return values: small `u8` status where a call can fail, otherwise `void`.
-- Toolchain chosen: IAR EWARM 9.10 (full licence), built with `iarbuild`, flashed from the IAR IDE (Section 2). Exact version string and project options: _fill in from the Phase 0 project_.
+- Toolchain chosen: IAR EWARM 9.10 (full licence), built with `iarbuild`, flashed from the IAR IDE (Section 2). Exact versions: IAR EWARM 9.10.1 (IDE), `iarbuild` 9.0.4.7242. Project options: language conformance Standard with `Pe001` suppressed, warnings are errors for compiler and linker, no semihosting (`docs/toolchain.md` §2).
 - Compiler-specific code: none in modules. The only intrinsics (`__enable_interrupt`/`__disable_interrupt` from `intrinsics.h`) are called in one MCAL function. Startup/vector table and linker configuration are toolchain files kept in `firmware/startup/`.
 
 ### Expertise level
@@ -135,9 +136,9 @@ Plain C, readable, well commented, no clever tricks. Do not introduce what the p
 
 | Layer | Modules |
 |---|---|
-| **APP** | `APPLIANCE` (lamp + plug), `DOOR`, `CLIMATE` (temperature, limit, alarm), `PROTO` (command parsing, replies, periodic reports) |
+| **APP** | `APPLIANCE` (lamp + plug), `DOOR`, `CLIMATE` (temperature, limit, alarm), `PROTO` (command parsing, replies, periodic reports), `DISPLAY` (bonus: the two LCD rows) |
 | **SERVICE** | `SCHED` (tick + task flags), `CMD` (line assembly + parsing), `MAVG` (moving average), `FMT` (number → text) |
-| **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1) |
+| **HAL** | `RELAY` (lamp/plug, polarity from config), `DOORSW` (debounced door switch), `LM35`, `LED` (onboard RGB), `BT` (HC-05 over UART1), `LCD` (bonus: 16×2 character LCD, 4-bit parallel, non-blocking) |
 | **MCAL** | `CLK`, `GPIO`, `UART` (UART1 for HC-05, UART0 for debug), `ADC`, `SYSTICK`, `NVIC`/interrupt enable |
 | **Common** | `std_types.h`, `Bit_math.h`, `SYS_cfg.h`, `RINGBUF` (byte ring buffer, in `lib/Common/` because the MCAL UART driver needs it; `docs/architecture.md` decision 13) |
 
@@ -185,6 +186,12 @@ Small project: state the flash/RAM figures in `architecture.md` after the build.
 - **LIM-02** `ALARM:1` when temperature > limit, `ALARM:0` when it returns to ≤ limit. Sent on change, and re-evaluated at once when the limit changes.
 - **LIM-03** (app) Above the limit the app shows an alert.
 
+### LCD display (bonus) — REQ-LCD
+- **LCD-01** 16×2 HD44780-compatible character LCD on a 4-bit parallel bus, no I2C: RS PA5, E PA6, D4–D7 PC4–PC7, RW tied to GND (write-only). Powered from the external 5 V supply; pins only in `LCD_cfg.h`.
+- **LCD-02** Row 1 shows the room temperature, the same averaged value as `TEMP:`, refreshed every second (`Temp: 27.5°C`).
+- **LCD-03** Row 2 shows the limit and the alarm state (`Lim:30C` … `HIGH` / `OK`).
+- **LCD-04** Non-blocking: the driver sends at most one byte per 10 ms task call (start-up sequence included) and never reads the busy flag. Nothing else waits for the LCD; the Bluetooth protocol is unchanged.
+
 ### Communication — REQ-COM
 - **COM-01** HC-05 on UART1, PB0 = U1Rx (HC-05 TXD), PB1 = U1Tx (HC-05 RXD), 9600 baud, 8N1.
 - **COM-02** ASCII text lines ending in a newline. Accept `\n` and `\r\n`; ignore empty lines; a line longer than the buffer is discarded up to its newline (resync).
@@ -209,6 +216,8 @@ Small project: state the flash/RAM figures in `architecture.md` after the build.
 | LM35 | OUT | PE3 (AIN0) |
 | HC-05 | TXD | PB0 (U1Rx) |
 | HC-05 | RXD | PB1 (U1Tx) |
+
+Bonus LCD (team choice; pins with no on-board connection, `docs/pin_map.md` §1.1): RS **PA5** (J1.8), E **PA6** (J1.9), D4–D7 **PC4–PC7** (J4.4–J4.7), RW to GND.
 
 Free for status/debug only: PF1 red, PF2 blue, PF3 green LED; PF4 SW1, PF0 SW2 (PF0 needs the GPIO unlock sequence — avoid unless needed); PA0/PA1 = UART0 virtual COM. **Do not use PC0–PC3 (JTAG/debug).**
 
@@ -264,14 +273,14 @@ The brief does not give the exact `STATUS?` reply. Section 11 sets the default.
 - Parser: fixed line buffer, overflow resync, tolerant of `\r`.
 - Debug output on UART0 (not on the Bluetooth link).
 
-Not allowed: new messages on the Bluetooth link, new pins, anything that changes the protocol, features outside the brief (login, display, EEPROM, extra sensors…). Optional last-minute idea only if everything else is done and verified: store the limit in the Tiva's internal EEPROM.
+Not allowed: new messages on the Bluetooth link, new pins (other than the bonus LCD pins of Section 7), anything that changes the protocol, features outside the brief (login, any display other than the bonus LCD, EEPROM, extra sensors…). Optional last-minute idea only if everything else is done and verified: store the limit in the Tiva's internal EEPROM.
 
 ---
 
 ## 10. Hardware safety and staged bring-up
 
 - 220 V mains: wire with **everything unplugged**, mains side checked by the supervisor/an experienced person before the first power-up; use an enclosure or panel with covered terminals; no exposed mains screws.
-- Stage 1: board + USB only (Phase 0 smoke test). Stage 2: add the external 5 V supply, HC-05, LM35, door switch — low voltage only. Stage 3: relay modules switching a **low-voltage load** (LED + resistor or a 5 V buzzer on the contacts). Stage 4: only after Stage 3 passes completely, wire the mains side (lamp, plug) and run the acceptance test.
+- Stage 1: board + USB only (Phase 0 smoke test). Stage 2: add the external 5 V supply, HC-05, LM35, door switch, bonus LCD — low voltage only. Stage 3: relay modules switching a **low-voltage load** (LED + resistor or a 5 V buzzer on the contacts). Stage 4: only after Stage 3 passes completely, wire the mains side (lamp, plug) and run the acceptance test.
 - Relay modules differ: many are **active-low**. The polarity is a `#define` in `RELAY_cfg.h`; "OFF" means whatever de-energises the relay. Verify with the module's LED before connecting any load. If a 3.3 V pin cannot drive the module, say so and propose the fix (module jumper/transistor) instead of changing the pin.
 - Never feed 5 V into a Tiva pin. HC-05 data pins are 3.3 V; the LM35 output stays below 1.5 V in this range.
 - Record every safety-relevant observation for the report ("Problems faced").
@@ -318,10 +327,10 @@ The previous project was solo. This one is a team of **5**, so parallel work nee
 | Role | Owner | Owns |
 |---|---|---|
 | R1 Technical lead: architecture, MCAL, integration | Abdelrahman Sherif Medhat | `architecture.md`, `toolchain.md`, IAR project, `lib/Common/`, MCAL, `test_base`, `test_mcal`, `main.c`, `README.md`; reviews every PR |
-| R2 Hardware + HAL + Bluetooth module | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL, `test_hal`, Bluetooth module bring-up; wiring, power, panel, mains safety |
+| R2 Hardware + HAL + Bluetooth module | Omar Ashraf | `pin_map.md`, `hardware_safety.md`, `hardware/`, HAL (including the bonus `LCD`), `test_hal`, `test_lcd`, Bluetooth module bring-up; wiring, power, panel, mains safety |
 | R3 SERVICE + protocol + PROTO/APPLIANCE | Zeyad Osama | `uart_protocol.md`, SERVICE, `RINGBUF`, APP headers, `PROTO`, `APPLIANCE`, `test_service`, `test_app` |
 | R4 Android app + DOOR | Omar Ahmed | `app/` (Section 12), APP `DOOR` |
-| R5 CLIMATE + test + report | Omar Khaled | APP `CLIMATE`, PC protocol test script (`tools/`), `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
+| R5 CLIMATE + test + report | Omar Khaled | APP `CLIMATE`, APP `DISPLAY` (bonus LCD rows), `test_plan.md` results, acceptance run, video, `report/`, `problems_log.md` |
 
 Rules: a module's header (`.h`) is the contract — change it only by agreement; each member works on their own branch and opens a PR; R1 reviews before merge (a PR from R1 is reviewed by the owner of the area it touches). The `Author:` line of a new file names the owner of its area; names exactly as in this table.
 

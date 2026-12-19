@@ -35,7 +35,7 @@ Each stage starts only when the previous one passed completely. Pass criteria re
 | Stage | Connected | Purpose | Pass criteria |
 |---|---|---|---|
 | 1 | LaunchPad + USB only | Toolchain, flash, clock, UART0 | `test_base` passes (done in Phase 0); `test_mcal` passes (T-MCAL-*) |
-| 2 | + external 5 V supply, common GND, HC-05, LM35, door switch | Low-voltage inputs and the Bluetooth link | HC-05 TXD level measured ≤ 3.6 V before wiring PB0; door polarity confirmed; LM35 reads room temperature; phone/PC terminal pairs with the HC-05 (T-HAL-*) |
+| 2 | + external 5 V supply, common GND, HC-05, LM35, door switch, bonus LCD | Low-voltage inputs, the Bluetooth link and the LCD | HC-05 TXD level measured ≤ 3.6 V before wiring PB0; door polarity confirmed; LM35 reads room temperature; phone/PC terminal pairs with the HC-05 (T-HAL-*); LCD text readable (T-LCD-*) |
 | 3 | + relay module, contacts switching a **low-voltage load** (LED + resistor or 5 V buzzer from the 5 V supply), no mains | Relay polarity and drive, safe start | Section 4 checks pass; relays stay OFF through reset and power-up (T-HAL-01/02, T-APP-01) |
 | 4 | + mains lamp and plug, after the supervisor's check | Full system | Acceptance test AT-* passes with the phone app |
 
@@ -59,6 +59,7 @@ Relay modules differ; most 2-channel 5 V modules are **active-low** (input LOW =
 - Door switch: run the HAL test, move the magnet to the sensor and away. Magnet near must read CLOSED. If it reads the opposite, change `DOORSW_CLOSED_LEVEL` (one `#define`).
 - LM35 (flat face toward you: +Vs, OUT, GND — confirm on the part's datasheet before wiring). At 25 °C the output is 250 mV. A reversed LM35 gets hot quickly: switch off at once if the part warms without being touched.
 - LM35 output filter (required, `pin_map.md` §5): 280 Ω in series at the OUT leg, 2.65 µF from the PE3 side to GND, 100 nF across +Vs/GND at the sensor.
+- Bonus LCD (`pin_map.md` §1.1, §5): wire it with the 5 V supply off. RW (pin 5) goes to GND before the first power-up, so the 5 V LCD can never drive a Tiva pin. VDD and the backlight come from the external 5 V supply, never from the LaunchPad 5 V pin. Check the pin 1 mark on the module: a reversed VDD/VSS damages the controller.
 
 ## 6. Observations to record for the report
 

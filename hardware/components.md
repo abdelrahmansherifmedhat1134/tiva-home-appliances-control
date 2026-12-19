@@ -44,6 +44,17 @@ Status column: **have** = on the bench and used in a passed test; **to confirm**
 | Multimeter | 1 | DC voltage, continuity | T-HAL-10 (HC-05 TXD ≤ 3.6 V before PB0), relay polarity checks, mains checks before Stage 4; `test_plan.md` §1 | have |
 | Room thermometer | 1 | Any, ±1 °C | T-HAL-05 (LM35 within ±2 °C) | to confirm |
 
+## 2.1 Bonus: LCD display (REQ-LCD)
+
+| Part | Qty | Exact type / rating | Why it is needed | Status |
+|---|---|---|---|---|
+| Character LCD 16×2 | 1 | "1602" module, HD44780-compatible controller, 5 V, 16-pin header, **without** I2C backpack (or with the backpack removed) | LCD-01…03: shows temperature, limit and alarm | to buy |
+| Potentiometer 10 kΩ | 1 | Trimmer or panel type, linear | LCD contrast (V0, pin 3); `pin_map.md` §5 | to buy |
+| Pin header 1×16 | 1 | 2.54 mm, soldered to the LCD if it has bare holes | Breadboard / jumper connection | to confirm |
+| Jumper wires | ~10 | Male–female and male–male | RS, E, D4–D7, power, RW to GND | have |
+| Resistor 220 Ω | 1 | ¼ W, 5 % | Backlight series resistor, only if the module has none on board | to confirm |
+| 74HCT245 | 1 | Octal buffer, powered at 5 V | Only if T-LCD-01 shows the LCD does not accept 3.3 V levels (`pin_map.md` §4) | only if needed |
+
 ## 3. Notes
 
 - **No mains during any layer test.** In Stages 2–3 the relay contacts switch only the LED + 330 Ω loads from the 5 V supply (`hardware_safety.md` §1.7, §3).

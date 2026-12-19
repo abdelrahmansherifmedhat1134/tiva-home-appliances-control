@@ -1,7 +1,7 @@
 /******************************************************************************
  * File   : DOOR.h
  * Layer  : APP
- * Author : Zeyad Osama
+ * Author : Omar Ahmed
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Door state tracking and change-event queue over DOORSW

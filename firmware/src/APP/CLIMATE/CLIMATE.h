@@ -1,7 +1,7 @@
 /******************************************************************************
  * File   : CLIMATE.h
  * Layer  : APP
- * Author : Zeyad Osama
+ * Author : Omar Khaled
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Temperature averaging, limit tracking and alarm evaluation over
