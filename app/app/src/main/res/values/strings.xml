@@ -40,6 +40,7 @@
 
     <string name="alarm_banner">Temperature is above the limit</string>
     <string name="alarm_title">Temperature alert</string>
+    <string name="alarm_silence">Silence</string>
     <string name="alarm_message">The temperature is %1$s °C, above your limit of %2$d °C.</string>
 
     <string name="door_log">Door log</string>
