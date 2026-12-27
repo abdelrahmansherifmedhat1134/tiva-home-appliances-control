@@ -1,6 +1,8 @@
 # 7. Problems Faced and Solutions
 
-The table below records every hardware, silicon, toolchain, and integration problem encountered during development (`docs/problems_log.md`), its root cause, and the implemented fix.
+Table 11 records the hardware, silicon, toolchain, and integration problems met during development, their root causes, and the implemented fixes. "[DS]" is the TM4C123GH6PM data sheet and "Errata" its silicon errata document.
+
+**Table 11.** Problems faced and their solutions
 
 | Date | Problem | Root Cause | Solution |
 |---|---|---|---|
@@ -19,3 +21,4 @@ The table below records every hardware, silicon, toolchain, and integration prob
 | 2026-11-24 | `T-MCAL-04`: writing `GPIODATA` while a pin is an input is ignored. | [DS] §10.5 specifies `GPIODATA` writes only reach pins configured as outputs; setting DIR after writing caused a startup glitch. | Implemented `GPIO_voidInitOutputPin()` (DEN off, DIR output, write OFF level, DEN on) for glitch-free `SYS-02` startup. |
 | 2026-12-05 | LM35 on `PE3` read `40–45 °C` with `10–50 mV` noise and 0-count dropouts while a multimeter read steady DC. | Isolated via `diag_lm35.c`: ADC read `0` at GND and `4095` at 3.3 V; the LM35 oscillated driving wire capacitance directly. | Added `280 Ω` series resistor at LM35 `OUT`, `2.65 µF` from `PE3` to GND, and `100 nF` across `+Vs`/`GND` (`22.8 °C`, 4–7 count spread). |
 | 2026-12-05 | Bluetooth hardware module received as "HC-05" operated as BLE serial rather than classic SPP only. | Commercial modules sold as "HC-05" sometimes ship with BLE serial firmware. | Android app (`app/`) was updated to support both classic SPP (with RFCOMM channel 1 fallback) and BLE serial transports. |
+| 2026-12-19 | Bonus LCD showed single wrong characters, and in one run a fully garbled screen. | 3.3 V signals into a 5 V LCD over jumper wires and unsoldered header pins: a weak contact flips a data bit or loses an `E` pulse, which shifts every later half-byte. | Slower bus timing (data settle ≥ 2 µs, `E` high ≥ 5 µs) and a self-repair every 5 s that restarts the 4-bit handshake and redraws the screen without blanking it. |

@@ -1,10 +1,14 @@
 # 4. List of Components
 
-The bill of materials below lists all required course-brief parts along with the bench/panel passives verified during hardware bring-up (`hardware/components.md`, `docs/pin_map.md`).
+The bill of materials below lists all required course parts along with the bench/panel passives verified during hardware bring-up (`hardware/components.md`, `docs/pin_map.md`).
 
 Prices are unit prices in Egyptian pounds (EGP), taken from the online listings of Egyptian electronics stores in December 2026 (Section 4.4). They are a snapshot: shop prices change often, so they show the order of cost, not a quote. "n/a" = no Egyptian store listing was found for that exact part.
 
 ## 4.1 Core System Parts
+
+Table 6 lists the parts the project cannot work without.
+
+**Table 6.** Core system parts
 
 | Part | Qty | Exact Type / Rating | Role in System | Unit price (EGP) | Store |
 |---|---|---|---|---|---|
@@ -21,6 +25,10 @@ Prices are unit prices in Egyptian pounds (EGP), taken from the online listings 
 
 ## 4.2 Supporting Wiring & Conditioning Parts
 
+Table 7 lists the wiring, filter and test parts.
+
+**Table 7.** Supporting wiring and conditioning parts
+
 | Part | Qty | Value / Rating | Purpose | Unit price (EGP) | Store |
 |---|---|---|---|---|---|
 | USB A to Micro-B cable | 1 | Data-capable | Powers LaunchPad via `DEBUG` port; flashing & UART0 | 45 (often included with the LaunchPad) | Noon Egypt |
@@ -31,7 +39,11 @@ Prices are unit prices in Egyptian pounds (EGP), taken from the online listings 
 | Mains wire & terminal blocks | ~3 m + ~4 | Insulated copper `>= 250 VAC`, covered screw blocks | Safe Stage 4 220 V lamp and socket connections | ≈ 15 per m (1.5 mm² El Sewedy, from the 100 m roll price) + 4.50 per block | Souq Led price list, Ampere Electronics |
 | Stage 3 test loads (bench only) | 2 + 2 | 5 mm LEDs + `330 Ω` resistors | Safe 5 V low-voltage relay verification prior to mains | LED n/a + 0.25 per resistor | Ekostra |
 
-## 4.3 Bonus: LCD display (REQ-LCD)
+## 4.3 Bonus: LCD Display
+
+Table 8 lists the parts added for the bonus display.
+
+**Table 8.** Parts of the bonus LCD display
 
 | Part | Qty | Value / Rating | Purpose | Unit price (EGP) | Store |
 |---|---|---|---|---|---|
@@ -41,7 +53,7 @@ Prices are unit prices in Egyptian pounds (EGP), taken from the online listings 
 
 **Approximate total:** about **2,965 EGP** for the parts with a price above (the LaunchPad is about three quarters of it), or about **3,025 EGP** with the bonus LCD. Not included: the phone, the panel, the lamp holder, the mains plug and cable, the 2.65 µF capacitor and the LEDs.
 
-## 4.4 Price sources (December 2026)
+## 4.4 Price Sources (December 2026)
 
 - LaunchPad: [Ekostra](https://ekostra.com/product/ti-launchpad-tiva-c-ek-tm4c123gxl-evaluation-kit/), [Microohm](https://microohm-eg.com/product/launch-pad-ek-tm4c123gxl-tiva-c/), [Amazon.eg](https://www.amazon.eg/-/en/LaunchPad-Tiva-EK-TM4C123GXL-Evaluation-Kit/dp/B0FDGMBGYJ)
 - HC-05: [Ampere Electronics](https://ampere-electronics.com/product/hc-05-bluetooth-module-serial-ttl/), [Makers Electronics](https://makerselectronics.com/product/bluetooth-module-hc-05/), [Free Electronic](https://free-electronic.com/product/bluetooth-module-hc-05-6pin-button/)
