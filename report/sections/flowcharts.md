@@ -1,6 +1,6 @@
 # 3. Program Flowcharts
 
-The four diagrams below are drawn directly from the integrated firmware source (`main.c`, `CMD.c`, `PROTO.c`, `DOORSW.c`, `DOOR.c`, and `CLIMATE.c`).
+The five diagrams below are drawn directly from the integrated firmware source (`main.c`, `CMD.c`, `PROTO.c`, `DOORSW.c`, `DOOR.c`, `CLIMATE.c`, `DISPLAY.c`, and `LCD.c`).
 
 ## 3.1 Main Program Flow (`firmware/src/APP/main.c`)
 
@@ -33,3 +33,13 @@ At start-up, `CLIMATE_voidInit()` sets the default limit to `30 °C`, seeds the 
 ![Temperature Averaging and Alarm Logic](../figures/flowchart_climate.svg)
 
 **Figure 4.** Temperature averaging and alarm logic (`CLIMATE.c`, `LM35.c`)
+
+## 3.5 Bonus LCD Display (`DISPLAY.c` & `LCD.c`)
+
+The bonus requirement is to show the room temperature on an LCD module. The work is split in two modules, shown in Figure 5. `DISPLAY` prepares the text once per second: row 1 is the average of the last three one-second temperatures, renewed every `3 s` so the digits do not jitter, and row 2 is the limit with `HIGH` when the alarm is on or `OK` when it is off. Until the first average is ready, row 1 shows `Temp: --.-`.
+
+`LCD` drives the 16×2 module over four data lines. It keeps two copies of the screen, the wanted text and the text already shown, and each call sends one address or one character for the first cell that differs. A call every `10 ms` is longer than any command of the display needs, so the busy flag is never read and the other tasks never wait. Every `5 s` the driver repeats the 4-bit handshake and sends the whole screen again, so a character spoiled by a poor contact is corrected without a reset. The display adds no Bluetooth message.
+
+![Bonus LCD Display](../figures/flowchart_lcd.svg)
+
+**Figure 5.** Bonus LCD: screen text and driver (`DISPLAY.c`, `LCD.c`)

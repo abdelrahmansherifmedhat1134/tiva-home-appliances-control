@@ -2,7 +2,7 @@
 
 ## 5.1 Fixed Pin Assignment
 
-Every external module operates from the **external 5 V supply (`>= 1 A`)**. Its ground (`GND`) connects to LaunchPad `GND` (`J2.1` or `J3.2`) so all signals share one reference. The external 5 V rail **never** connects to LaunchPad `J3.1` (`VBUS`); the LaunchPad is powered strictly from its `DEBUG` USB port with `SW3` (`POWER SELECT`) set to `DEBUG`. Table 9 gives the pins fixed by the course and Figure 5 the complete wiring.
+Every external module operates from the **external 5 V supply (`>= 1 A`)**. Its ground (`GND`) connects to LaunchPad `GND` (`J2.1` or `J3.2`) so all signals share one reference. The external 5 V rail **never** connects to LaunchPad `J3.1` (`VBUS`); the LaunchPad is powered strictly from its `DEBUG` USB port with `SW3` (`POWER SELECT`) set to `DEBUG`. Table 9 gives the pins fixed by the course and Figure 6 the complete wiring.
 
 **Table 9.** Fixed pin assignment
 
@@ -18,7 +18,7 @@ Every external module operates from the **external 5 V supply (`>= 1 A`)**. Its 
 
 ![Hardware Wiring Diagram](../figures/wiring_diagram.svg)
 
-**Figure 5.** Hardware wiring diagram
+**Figure 6.** Hardware wiring diagram
 
 ## 5.2 LM35 Output Conditioning Filter
 

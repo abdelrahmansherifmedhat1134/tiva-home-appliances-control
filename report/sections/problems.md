@@ -6,7 +6,7 @@ Table 11 records the hardware, silicon, toolchain, and integration problems met 
 
 | Date | Problem | Root Cause | Solution |
 |---|---|---|---|
-| 2026-11-23 | PlatformIO (`titiva` 3.1.0) lacked bare-metal IAR parity and used an older GCC/Arduino/libopencm3 stack. | Course labs and grading reference IAR EWARM 9.10. | Standardised on IAR EWARM 9.10 as the sole firmware toolchain (`docs/toolchain.md`). |
+| 2026-11-23 | PlatformIO (`titiva` 3.1.0) lacked bare-metal IAR parity and used an older GCC/Arduino/libopencm3 stack. | Course labs and grading reference IAR EWARM 9.10. | Standardised on IAR EWARM 9.10 as the sole firmware toolchain. |
 | 2026-11-23 | Lab IAR template selected `TM4C123GE6PM` (128 KB flash loader). | Template targeted a smaller MCU variant. | Set project target and flash loader to `TM4C123GH6PM` (`256 KB`). |
 | 2026-11-23 | Build error `Pe001` in unedited `tm4c123gh6pm.h` under "Strict" conformance. | Vendor header ends without a trailing newline; "Strict" treats `Pe001` as unsuppressible. | Set language conformance to "Standard" (IAR extensions off), suppressed `Pe001`, kept warnings as errors. |
 | 2026-11-23 | `test_base` flashed but UART0 terminal stayed blank. | Active workspace configuration was still `spike` rather than `test_base`. | Selected the matching build configuration in the Workspace drop-down before `Ctrl+D`. |
@@ -14,7 +14,7 @@ Table 11 records the hardware, silicon, toolchain, and integration problems met 
 | 2026-11-23 | Default IAR vector table omitted peripheral IRQs (`UART1`, `ADC`). | Lab starter project lacked a full device vector table. | Created `firmware/startup/startup_ewarm.c` with all 155 TM4C123GH6PM vectors. |
 | 2026-11-23 | Enabling UART TX interrupt on an idle FIFO never starts transmission. | With FIFOs enabled, TX IRQ triggers only on level transitions ([DS] §14.3.9). | `UART_u8SendString()` queues the whole string and marks the UART IRQ pending in NVIC (`NVIC_voidSetPendingIrq`). |
 | 2026-11-23 | MOSC clock monitor flags a failure if enabled before crystal start-up. | `RIS.MOFRIS` is sticky and cannot be cleared by software once set. | `CLK_voidInit()` enables `MOSCCTL.CVAL` only after `MOSCPUPRIS` settles, then switches `OSCSRC` to MOSC. |
-| 2026-11-23 | Errata `SYSCTL#03` (MOSC loss after start) noted during `CLK` review. | Hardware monitor does not flag post-start crystal loss. | Documented in `CLK.c` and `docs/architecture.md` §3 (watchdog recovery outside brief scope). |
+| 2026-11-23 | Errata `SYSCTL#03` (MOSC loss after start) noted during `CLK` review. | Hardware monitor does not flag post-start crystal loss. | Documented in `CLK.c` (watchdog recovery outside brief scope). |
 | 2026-11-23 | Datasheet §5.2.5.2 and §13.4.1 / §13.3.2.6 contain conflicting wording. | Contradictory register sequence notes in vendor manual. | Followed register field definitions and verified via `T-MCAL-01` (MOSC) and `T-MCAL-08` (ADC). |
 | 2026-11-23 | Interrupts enabled at reset (`PRIMASK = 0`) risk firing before init finishes. | Cortex-M4 reset state ([DS] §2.3.4). | `main()` calls `NVIC_voidDisableGlobal()` first and `NVIC_voidEnableGlobal()` after all init calls. |
 | 2026-11-24 | `T-MCAL-08/09`: `ADC0` SS3 stayed `BUSY` forever with PLL powered down. | Isolated via `diag_adc.c`: on silicon rev. 7 with `ADCCC = PIOSC`, conversions only finish while PLL stays powered ([DS] §13.4.1). | `CLK_voidSetAdcClockPiosc()` powers PLL up and leaves it powered (bypassed; CPU remains on MOSC). |

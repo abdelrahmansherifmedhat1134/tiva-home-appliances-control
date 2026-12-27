@@ -1,6 +1,6 @@
 # 4. List of Components
 
-The bill of materials below lists all required course parts along with the bench/panel passives verified during hardware bring-up (`hardware/components.md`, `docs/pin_map.md`).
+The bill of materials below lists all required course parts along with the bench/panel passives verified during hardware bring-up.
 
 Prices are unit prices in Egyptian pounds (EGP), taken from the online listings of Egyptian electronics stores in December 2026 (Section 4.4). They are a snapshot: shop prices change often, so they show the order of cost, not a quote. "n/a" = no Egyptian store listing was found for that exact part.
 

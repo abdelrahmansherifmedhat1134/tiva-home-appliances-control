@@ -39,7 +39,7 @@
   </defs>
   <rect x="0" y="0" width="960" height="670" fill="#ffffff"/>
 
-  <text x="480" y="28" text-anchor="middle" class="title">Hardware Wiring Diagram (docs/pin_map.md &amp; docs/hardware_safety.md)</text>
+  <text x="480" y="28" text-anchor="middle" class="title">Hardware Wiring Diagram</text>
   <text x="480" y="47" text-anchor="middle" class="subtitle">TM4C123GH6PM LaunchPad powered by DEBUG USB; external 5 V supply (&gt;= 1 A) powers modules with shared GND only</text>
   <rect x="30" y="82" width="240" height="128" class="box-init"/>
   <text x="150.0" y="110.0" text-anchor="middle" class="node-title">HC-05 Bluetooth Module</text>
