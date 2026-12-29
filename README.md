@@ -84,7 +84,7 @@ Other available IAR build configurations (`test_app`, `test_service`, `test_hal`
 
 ## Android App
 
-The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`app/`](app/).
+The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`app/`](app/). The app was built with AI tools.
 
 - **Install prebuilt APK:** Download `HomeControl.apk` from the repository's GitHub Releases (`main-latest` tag) directly on an Android phone and install it.
 - **Build from source:** Open `app/` in Android Studio (or run `./gradlew assembleDebug` inside `app/`) and deploy to a physical Android phone over USB debugging (Bluetooth SPP requires real hardware).
