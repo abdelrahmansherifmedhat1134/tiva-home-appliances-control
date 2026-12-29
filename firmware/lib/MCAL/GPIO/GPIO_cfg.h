@@ -5,7 +5,7 @@
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Pins the GPIO driver refuses to configure (bit n = pin n).
- *          Board facts, not application choices (CLAUDE.md section 7.1,
+ *          Board facts, not application choices (docs/specification.md section 7.1,
  *          docs/pin_map.md section 3):
  *          - PB6/PB7 and PD0/PD1: tied together by the 0 ohm R9/R10
  *            ([UG] SPMU296 Tables 2-4, 2-5).

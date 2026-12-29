@@ -125,7 +125,7 @@ docs/problems_log.md.
 
 8. WHAT PHASE 4 (DELIVERABLES) STARTS FROM
 ------------------------------------------
-Phase 4 (owner Omar Khaled, R5, with all members contributing; CLAUDE.md
+Phase 4 (owner Omar Khaled, R5, with all members contributing; specification.md
 section 13) produces the three submission deliverables from the frozen
 integrated system:
 

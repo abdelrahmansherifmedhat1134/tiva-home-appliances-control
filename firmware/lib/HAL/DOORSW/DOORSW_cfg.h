@@ -27,7 +27,7 @@
 
 /* Equal raw samples, one per DOORSW_voidUpdate call (every 10 ms), needed
    to accept a state: 3 = the contact must be steady for 30 ms
-   (CLAUDE.md section 9). Range 1..255. */
+   (docs/specification.md section 9). Range 1..255. */
 #define DOORSW_STABLE_COUNT     3U
 
 #endif /* DOORSW_CFG_H_ */

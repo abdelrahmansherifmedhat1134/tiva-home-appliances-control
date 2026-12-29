@@ -26,7 +26,7 @@ Every driver was written from TI's own documents for our board:
 The header of every driver lists the datasheet sections it used and the
 errata items checked. Each register sequence has a short [DS] comment.
 
-Before the drivers, CLAUDE.md was brought in line with the Phase 1
+Before the drivers, specification.md was brought in line with the Phase 1
 design (clock decided, RINGBUF in Common, no callbacks from MCAL).
 
 
@@ -59,7 +59,7 @@ folder firmware/lib/MCAL/<MOD>/ with <MOD>.c, <MOD>.h, <MOD>_cfg.h.
                              60 s (owner: Omar Khaled, R5)
   docs/pin_map.md,
   docs/hardware_safety.md    safe-start wording (owner: Omar Ashraf, R2)
-  CLAUDE.md                  clock decision, SYS-02 wording
+  specification.md           clock decision, SYS-02 wording
 
 
 3. HOW IT WORKS (one paragraph per module)
@@ -201,7 +201,7 @@ Smaller problems, all in problems_log.md:
   - The crystal's failure flag cannot be cleared by software, so the
     clock monitor is switched on only after the crystal has started.
   - Errata SYSCTL#03 (a crystal that stops after starting is not
-    detected) was missing from CLAUDE.md; recorded, not handled (it
+    detected) was missing from specification.md; recorded, not handled (it
     would need a watchdog, which the brief does not ask for).
   - A datasheet note on switching to the crystal (MOSCDIS) contradicts
     the register description; CLK follows the description, and
@@ -225,9 +225,9 @@ Tool tips (IAR, not in problems_log.md):
 
 7. WHAT CHANGED IN EARLIER DECISIONS
 ------------------------------------
-  - Clock (decision 7, CLAUDE.md section 11 item 7): "PLL off" became
+  - Clock (decision 7, specification.md section 11 item 7): "PLL off" became
     "PLL bypassed but kept powered for the ADC" (problem 1).
-  - Safe start (SYS-02, CLAUDE.md section 6): "write the level before
+  - Safe start (SYS-02, specification.md section 6): "write the level before
     making the pin an output" became "set the level while the pin is
     undriven, then let it drive" (problem 2).
   - The test rule "20 s timeout" became "wait for Enter, then 60 s".

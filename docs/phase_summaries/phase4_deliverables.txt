@@ -117,7 +117,7 @@ Fixed in the follow-up pull request (repository review, 2026-12-19):
     2026-11-24; T-SRV, T-HAL, T-APP 2026-12-05).
   - docs/pin_map.md section 6 still called the door polarity untested;
     it is verified (T-HAL-03, 2026-12-05).
-  - CLAUDE.md section 4 had an unfilled toolchain version line; it now
+  - specification.md section 4 had an unfilled toolchain version line; it now
     gives IAR EWARM 9.10.1 and iarbuild 9.0.4.7242.
 
 
@@ -133,7 +133,7 @@ These pins have no on-board connection (LaunchPad user's guide, Tables
 Bluetooth message is added.
 
 Where it is written down:
-  CLAUDE.md             row B of section 1, REQ-LCD (LCD-01 .. LCD-04),
+  specification.md      row B of section 1, REQ-LCD (LCD-01 .. LCD-04),
                         section 7 pins, section 14 owners
   docs/pin_map.md       section 1.1 (pins), 4 (3.3 V into a 5 V LCD),
                         5 (wiring), 6 (config constants)

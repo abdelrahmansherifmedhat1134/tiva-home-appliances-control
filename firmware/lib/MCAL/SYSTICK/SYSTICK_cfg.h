@@ -11,7 +11,7 @@
 #ifndef SYSTICK_CFG_H_
 #define SYSTICK_CFG_H_
 
-/* Ticks per second: 1000 = 1 ms tick (CLAUDE.md section 5). */
+/* Ticks per second: 1000 = 1 ms tick (docs/specification.md section 5). */
 #define SYSTICK_TICK_HZ         1000UL
 
 #endif /* SYSTICK_CFG_H_ */

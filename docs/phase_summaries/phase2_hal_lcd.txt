@@ -58,7 +58,7 @@ Owner Omar Ashraf (R2) unless stated otherwise.
                              APP_LCD_ENABLE = 1 (owner: R1)
   home_ctrl.ewp / .ewd       configuration app_lcd (clone of app with
                              APP_LCD_ENABLE=1); DISPLAY.c only there
-  CLAUDE.md, test_plan.md    LCD-02: row 1 is a 3 s average, every 3 s
+  specification.md, test_plan LCD-02: row 1 is a 3 s average, every 3 s
   docs/architecture.md       DISPLAY text, decision 46, app_lcd memory
 
 No MCAL or SERVICE file was changed. The project options, the

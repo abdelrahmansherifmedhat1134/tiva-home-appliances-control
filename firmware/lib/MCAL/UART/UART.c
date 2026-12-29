@@ -247,7 +247,7 @@ u8 UART_u8GetTxFree(u8 Copy_u8Channel)
     return Local_u8Free;
 }
 
-/* Common handler body: only moves bytes (CLAUDE.md section 4). */
+/* Common handler body: only moves bytes (docs/specification.md section 4). */
 static void UART_voidHandleIrq(u8 Copy_u8Channel)
 {
     volatile unsigned long *Local_pu32Base = Global_apu32UartBase[Copy_u8Channel];

@@ -139,6 +139,7 @@ The Android project (`com.cse322.homecontrol`, Kotlin, `minSdk = 24`) is in [`ap
 
 | Document | Contents |
 |---|---|
+| [docs/specification.md](docs/specification.md) | Requirements with IDs, conventions, protocol and pin rules, decisions |
 | [docs/architecture.md](docs/architecture.md) | Layers, module APIs, timing model, state machines, memory figures, design decisions |
 | [docs/pin_map.md](docs/pin_map.md) | Fixed pin map, LaunchPad header positions, voltage limits, wiring & filter details |
 | [docs/uart_protocol.md](docs/uart_protocol.md) | 9600 baud ASCII protocol grammar, timing, overload rules, example sessions |
