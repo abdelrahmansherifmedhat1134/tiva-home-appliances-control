@@ -36,7 +36,7 @@ typedef union
 void Reset_Handler(void);
 void Default_Handler(void);
 
-/* Handler prototypes: the names the drivers define (CLAUDE.md Section 4). */
+/* Handler prototypes: the names the drivers define (docs/specification.md Section 4). */
 void NMI_Handler(void);
 void HardFault_Handler(void);
 void MemManage_Handler(void);

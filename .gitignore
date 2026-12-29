@@ -35,7 +35,3 @@ media/*.mp4
 media/*.mov
 media/*.mkv
 hardware/photos/raw/
-
-# local Claude Code files
-CLAUDE.local.md
-.claude/

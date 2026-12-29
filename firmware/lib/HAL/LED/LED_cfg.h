@@ -5,7 +5,7 @@
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
  * Brief  : Pins and polarity of the on-board RGB LED (status and debug
- *          only, CLAUDE.md section 7). [UG] SPMU296 Table 2-2: PF1 red,
+ *          only, docs/specification.md section 7). [UG] SPMU296 Table 2-2: PF1 red,
  *          PF2 blue, PF3 green; each colour is driven through a transistor,
  *          so a high pin lights it.
  *          The pin macros use GPIO.h names; they are expanded in LED.c,

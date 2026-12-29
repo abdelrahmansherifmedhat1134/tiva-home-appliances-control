@@ -4,7 +4,7 @@ Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Omar Khaled
 Status: acceptance complete (2026-12-05). Each step's result column is filled in when the step is run on the board.
 
-Every requirement of CLAUDE.md §6 is covered by at least one bench step (Section 7). Wiring: `pin_map.md`. Bring-up stages and safety: `hardware_safety.md`. **No mains during the layer tests (Sections 2–5).**
+Every requirement of specification.md §6 is covered by at least one bench step (Section 7). Wiring: `pin_map.md`. Bring-up stages and safety: `hardware_safety.md`. **No mains during the layer tests (Sections 2–5).**
 
 ---
 

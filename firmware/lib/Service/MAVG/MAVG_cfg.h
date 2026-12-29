@@ -10,6 +10,6 @@
 #ifndef MAVG_CFG_H_
 #define MAVG_CFG_H_
 
-#define MAVG_WINDOW_SIZE    10U     /* 10 samples x 100 ms (CLAUDE.md TMP-02) */
+#define MAVG_WINDOW_SIZE    10U     /* 10 samples x 100 ms (docs/specification.md TMP-02) */
 
 #endif /* MAVG_CFG_H_ */

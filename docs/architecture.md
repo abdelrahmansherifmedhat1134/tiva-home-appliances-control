@@ -357,7 +357,7 @@ LCD bonus (planned): `LCD` keeps two 2 × 16 buffers and its state (about 70 B o
 
 ## 9. Design decisions
 
-Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions this design adds; 40–47 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
+Items 1–12 are the open decisions of specification.md §11; 13–39 are decisions this design adds; 40–47 belong to the LCD bonus. "Recommendation" is the value the firmware uses unless the team decides otherwise.
 
 | # | Decision | Recommendation | Notes |
 |---|---|---|---|
@@ -383,7 +383,7 @@ Items 1–12 are the open decisions of CLAUDE.md §11; 13–39 are decisions thi
 | 20 | Relay drive mode | Push-pull output; open-drain (PA2/PA3 are 5 V tolerant) if a module does not release at 3.3 V | `RELAY_DRIVE_OPEN_DRAIN` in `RELAY_cfg.h`; decided at Stage 3. |
 | 21 | UART transmit start | Set the UART IRQ pending in the NVIC after queuing; TXIM always enabled | The TX interrupt is level-transition based ([DS] §14.3.9); avoids a read-modify-write of `UARTIM` and keeps the handler the only TX-ring consumer (Section 4.1). |
 | 22 | MOSC failure | MOSC monitor on (CVAL), MOSCIM = 1: stay on the PIOSC and report it | A crystal that never starts leaves the board running on the PIOSC instead of a dead clock; `CLK_u8GetSysClkSource` reports it. Loss after start is not detected (errata SYSCTL#03). |
-| 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), CLAUDE.md §7.1; `GPIO_cfg.h`. |
+| 23 | Reserved pins in GPIO | GPIO ignores configuration calls on PB6/PB7, PC0–PC3, PD0/PD1/PD7, PF0 | Board facts (R9/R10, JTAG, locked pins), specification.md §7.1; `GPIO_cfg.h`. |
 | 24 | PLL for the ADC | PLL powered up by `CLK_voidSetAdcClockPiosc` and left powered (bypassed) | Bench result (`diag_adc`, revision 7): with ADCCC = PIOSC the ADC converts only while the PLL is powered; powering it down as [DS] §13.3.2.6 describes leaves SS3 BUSY and ADC0 unresettable. Cost: the PLL's supply current; it never clocks the CPU. |
 | 25 | Safe-start output order | `GPIO_voidInitOutputPin`: DEN off, DIR output, DATA = level, DEN on | Bench result (T-MCAL-04): writing DATA while the pin is an input is ignored by the hardware, so "write the level, then set the direction" cannot work on this chip. With DEN off the pin does not drive, so the level is set before the first driven edge. |
 | 26 | BT whole-line send | Text + `\n` built in one bounded local buffer (`BT_LINE_MAX` = 48), queued with one `UART_u8SendString` | One call is all-or-nothing, so a line can never lose its `\n`. The longest protocol line (`ACK:` + 31 characters) is 35. Alternative not used: check `UART_u8GetTxFree` ≥ length + 1, then two calls. |

@@ -4,7 +4,7 @@
  * Author : Abdelrahman Sherif Medhat
  * Target : TM4C123GH6PM (EK-TM4C123GXL LaunchPad)
  *
- * Brief  : The one system clock define (CLAUDE.md REQ SYS-04).
+ * Brief  : The one system clock define (docs/specification.md REQ SYS-04).
  *          Every baud rate, SysTick reload and ADC timing is derived from
  *          SYSCLK_HZ at compile time.
  *          16 MHz = the main oscillator (MOSC) with the 16 MHz crystal Y2

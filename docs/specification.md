@@ -1,8 +1,6 @@
-# CLAUDE.md — Home Appliances Control (TM4C123GH6PM + HC-05 + Android app)
+# Project specification: Home Appliances Control (TM4C123GH6PM + HC-05 + Android app)
 
-Single source of truth for every Claude Code session in this repo. Read it fully at the start of every session.
-The course brief is `docs/course_brief_home_appliances_control.pdf` (CSE322, Fall 2026). If this file and the PDF disagree, follow the PDF for hardware, pins and protocol, and point out the difference to the user.
-The human-side guide (prompts, how to run sessions, lessons learned) is `PLAYBOOK.md`; you do not need it to work, but follow the rules below that come from it.
+Requirements, conventions and design rules of the project. The course brief is `docs/course_brief_home_appliances_control.pdf` (CSE322, Fall 2026). If this file and the brief disagree, the brief decides on hardware, pins and protocol.
 
 ---
 
@@ -33,8 +31,8 @@ The project is graded on a **working, demonstrable prototype that follows the fi
 The firmware uses **one toolchain: IAR Embedded Workbench for Arm (EWARM) 9.10, full licence** — the tool of the course labs. No second build system (no PlatformIO, GCC/Makefile, Keil or CCS). Details and versions are recorded in Section 4 and `docs/toolchain.md`.
 
 - **Project:** one IAR workspace and project in `firmware/`. Device **TI TM4C123GH6PM** (check the device selection: the course lab projects select TM4C123GE6PM). Every program (`app`, `test_base`, `test_<layer>`) is a **build configuration** of that project, which includes only its own `main` file.
-- **Build (Claude):** headless with `iarbuild.exe` (`C:\Program Files\IAR Systems\Embedded Workbench 9.0\common\bin\`): `iarbuild <project>.ewp -build <configuration>`. Its text output is the build result.
-- **Flash and debug (user):** in the IAR IDE, select the configuration, then *Project → Download and Debug* (Ctrl+D) over the on-board ICDI (C-SPY driver: TI Stellaris). Claude gives the configuration name and what to watch; the user flashes.
+- **Build:** headless with `iarbuild.exe` (`C:\Program Files\IAR Systems\Embedded Workbench 9.0\common\bin\`): `iarbuild <project>.ewp -build <configuration>`. Its text output is the build result.
+- **Flash and debug:** in the IAR IDE, select the configuration, then *Project → Download and Debug* (Ctrl+D) over the on-board ICDI (C-SPY driver: TI Stellaris).
 - **Serial monitor:** any terminal on the LaunchPad virtual COM port (COM9 on the development PC), 115200 8N1.
 - **Editor (optional):** Antigravity with clangd for reading/editing, fed by a hand-written `firmware/compile_flags.txt`. IAR remains the only build.
 - **Android app:** Android Studio, project in `app/`, tested on a real phone over USB debugging (the HC-05 is classic Bluetooth SPP; emulators do not support it). MIT App Inventor (`.aia` in `app/`) is the allowed faster alternative. The app is the only part built outside IAR.
@@ -43,56 +41,26 @@ Rules:
 - Bare-metal, register-level C. No TivaWare driver library calls, no Energia/Arduino, no RTOS. The only register header allowed is the vendor `tm4c123gh6pm.h`, and it is included **only from MCAL**.
 - The system clock is set in one place (`CLK_voidInit`) and `F_CPU`/`SYSCLK_HZ` is one `#define`. Reset default is the 16 MHz PIOSC; 80 MHz via PLL is optional. Every baud, SysTick and ADC calculation is derived from that define at compile time, or clearly commented.
 - Build after **every** module you add or change; fix all errors and warnings before moving on. The project compiles as Standard C with IAR extensions off (language conformance "Standard"; "Strict" rejects the unedited vendor header) and with "treat all warnings as errors" on, for the compiler and the linker. "Zero warnings" is part of "done".
-- If you cannot build in this environment, say so and give the user the exact build command to run; never claim a build passed that you did not run.
-- Do not change toolchain settings (clock, optimisation, linker script, startup file) without asking.
+- Do not change toolchain settings (clock, optimisation, linker script, startup file) without agreement.
 
 ---
 
-## 3. How to work in this repo (mandatory workflow)
+## 3. Development process
 
-### Phase 0 — Environment and conventions (no application code)
-1. Create the IAR project skeleton in `firmware/` (Section 2), proven first by a register-level LED blink built with `iarbuild` and flashed from IAR.
-2. Fill in Section 4 (Conventions) of this file with the decisions made.
-3. Write `test_mains/test_base.c`: a smoke test of the board only — clock init, onboard RGB LED blink (PF1/PF2/PF3), UART0 (PA0/PA1, the LaunchPad USB virtual COM port) echo/print at 115200, SysTick 1 ms tick printing a counter. Purpose: prove toolchain → flash → board → PC terminal works before anything else is built.
-4. Build, tell the user how to flash and what to see, then **stop and wait**.
+| Phase | Result |
+|---|---|
+| 0 Environment | IAR project skeleton, conventions (Section 4), board smoke test `test_mains/test_base.c` |
+| 1 Design | `architecture.md`, `pin_map.md`, `uart_protocol.md`, `test_plan.md`, `hardware_safety.md`, approved before any firmware |
+| 2 Layers | MCAL, HAL, SERVICE, APP, in that order. Each layer ends with its own test program, bench results and pull request |
+| 3 Integration | `main.c`, full acceptance test with the phone app, final documents and `README.md` |
+| 4 Deliverables | Report, flowcharts, wiring diagrams, demo video, release archive (Section 13) |
 
-### Phase 1 — Design (docs only, then wait for approval)
-Write, in `docs/`, and stop for approval before any firmware:
-- `architecture.md` — layers, modules, who calls whom, scheduler design, every APP state machine (states, events, transitions), data ownership, memory budget.
-- `pin_map.md` — the fixed pin table (Section 7) plus the free pins used for debug/status, and the wiring notes (power, grounds, relay polarity).
-- `uart_protocol.md` — every message (Section 8), with exact formats, timing, and the assumptions of Section 11.
-- `test_plan.md` — numbered **bench test steps** (what to do on the real board/phone, what to see), one or more per requirement ID, plus the traceability table (requirement → steps → module).
-- `hardware_safety.md` — the mains-safety rules and the staged bring-up (Section 10).
-- The list of open decisions of Section 11 with your recommendation for each.
+- Every implemented requirement carries its ID in a comment (e.g. `/* REQ-DOR-02 */`). Behaviour the brief does not define uses the defaults of Section 11 and is marked `/* ASSUMPTION: ... */`.
+- Documents describe the finished system. File headers name the owner of the area (Section 14).
+- One branch per layer, one commit per finished module, then a pull request. Nothing is pushed directly to `main`.
 
-### Phase 2 — Implement bottom-up, one layer at a time
-Order: **MCAL → HAL → SERVICE → APP**. One module at a time: write → build → fix → short summary → next module. **Stop for review after each layer.** Every layer ends with its own test program (below) and its own PR.
-
-### Phase 3 — Integrate
-`main.c` only: init in the right order, enable interrupts, run the super-loop. Run the full acceptance test (every row of `test_plan.md`) with the real phone app, update `architecture.md` and `test_plan.md` to match the real code, and write the project `README.md`.
-
-### Phase 4 — Deliverables
-Report sections, flowcharts, wiring diagrams, demo-video script, release archive (Section 13). The Android app has its own track (Section 12) and starts as soon as Phase 1 freezes the protocol.
-
-### General rules
-- Prefer small, reviewable changes. Never rewrite a working module just to restyle it.
-- Never delete or rename existing files without asking.
-- Every requirement you implement is traceable: put its ID in a comment where it is implemented (e.g. `/* REQ-DOR-02 */`).
-- If a spec point is ambiguous, use the default in Section 11, mark it in the code with `/* ASSUMPTION: ... */`, and list it in your summary. Never silently invent behaviour.
-- **Docs describe the finished system, not the work.** Write `architecture.md` etc. as reference documents ("Status: final" once the code matches), not as a diary of what Claude did. No "Claude/AI did this" wording in docs, code comments or README; the README may mention Claude Code once, in its Tools line, if the user wants.
-- **Trust code over docs, and the brief over both.** When reading existing files, if code and docs disagree, report it.
-- **Distinguish test bugs from code bugs.** A failing check can be a faulty test (previous project: a test's own output filled the UART ring). Before "fixing" a driver, prove the driver is wrong.
-- **Isolate before redesigning.** When hardware misbehaves, build a minimal test bench for that one part before changing the design.
-- Git: ask before the first commit. After the user agrees: one branch per layer (`mcal`, `hal`, `service`, `app`, `integration`), one commit per finished module, a clear message, then a PR. Never push to `main`. Never commit before the user approved the content. Commits are authored by the team member only; no AI co-author or attribution lines.
-- Authorship: the header of every file names its real author (the team member who owns it, Section 14). Never credit a file to "Claude" or leave a placeholder.
-
-### Phase summary (mandatory, end of every phase and every Phase 2 layer)
-Every team member must be able to understand the whole project, including the parts they did not own. So each phase (and each layer of Phase 2) ends with a plain-text summary, written **before** the phase's final commit/PR and included in it:
-- File: `docs/phase_summaries/phase<N>_<name>.txt` (Phase 2 layers: `phase2_<layer>.txt`, e.g. `phase2_mcal.txt`). Example and template: `docs/phase_summaries/phase1_design.txt`.
-- Reader: a teammate who did not work on this phase. Plain words, no assumed knowledge beyond the course; explain *what* was built or decided, *why*, and *where* to read the details.
-- Header: `Project`, `Author` (owner of the phase's area, Section 14), `Phase`, `Result` (merged PR / bench result), `Reader`. Plain ASCII, lines ≤ 78 characters.
-- Sections, as they apply: purpose of the phase; files added or changed, with their owners; how it works (modules, state machines, timing); decisions made and why; bench test results; problems met and fixes (pointing to `docs/problems_log.md`); what changed in earlier phases' decisions; what the next phase starts from; where to read next.
-- The summary describes the work and its results; the reference docs (`architecture.md` etc.) stay written as final references. Never rewrite an earlier phase's summary: a later change is recorded in the summary of the phase that made it.
+### Phase summary
+Each phase, and each layer of Phase 2, ends with a plain-text summary in `docs/phase_summaries/` (`phase<N>_<name>.txt`), written for a teammate who did not work on it: what was built, why, the bench results, and where to read more. A later change is recorded in the summary of the phase that made it.
 
 ### Test program per layer (mandatory)
 - `src/APP/main.c` is the real application. It stays untouched until Phase 3.
@@ -102,14 +70,11 @@ Every team member must be able to understand the whole project, including the pa
 - Checks that need the user (touch a wire, move a magnet, warm the LM35, watch a relay LED) print the instruction and the expected result, and use the scheduler tick instead of long delays.
 - Each test file starts with a header comment: parts needed, wiring (matching `docs/pin_map.md`), expected result.
 - **Mains is never connected during layer tests.** Relay tests switch a low-voltage load (LED/buzzer on the relay contacts) or just listen for the click and watch the relay LED.
-- A layer is **done** when its test target and the `app` target both build with zero warnings and the user confirmed the bench results.
-- End each layer with exactly 3 lines for the user: the build command, the file to flash, and what to watch for.
+- A layer is **done** when its test target and the `app` target both build with zero warnings and the bench results are confirmed.
 
 ---
 
-## 4. Detected conventions (fill in during Phase 0)
-
-> The previous project used the author's course style; this project continues it so all code looks like one person wrote it. Confirm or adapt each line in Phase 0 and then treat it as fixed.
+## 4. Conventions
 
 - Layout: `firmware/lib/{MCAL,HAL,Service}/<MOD>/<MOD>.c`, `<MOD>.h`, `<MOD>_cfg.h`; APP in `firmware/src/APP/`; tests in `firmware/test_mains/`.
 - Types: `u8 u16 u32 s8 s16 s32` from one `std_types.h`; `Bit_math.h` with `SET_BIT/CLR_BIT/GET_BIT/TOG_BIT`.
@@ -128,7 +93,7 @@ Every team member must be able to understand the whole project, including the pa
 - Compiler-specific code: none in modules. The only intrinsics (`__enable_interrupt`/`__disable_interrupt` from `intrinsics.h`) are called in one MCAL function. Startup/vector table and linker configuration are toolchain files kept in `firmware/startup/`.
 
 ### Expertise level
-Plain C, readable, well commented, no clever tricks. Do not introduce what the project does not need (RTOS, dynamic memory, `printf`, function-pointer dispatch tables, heavy macros, floating point). If something non-obvious is clearly needed, explain it in one short comment and in your summary.
+Plain C, readable, well commented, no clever tricks. Do not introduce what the project does not need (RTOS, dynamic memory, `printf`, function-pointer dispatch tables, heavy macros, floating point). If something non-obvious is clearly needed, explain it in one short comment.
 
 ---
 
@@ -287,7 +252,7 @@ Not allowed: new messages on the Bluetooth link, new pins (other than the bonus 
 
 ---
 
-## 11. Open decisions — defaults to use unless the user says otherwise
+## 11. Decisions and defaults where the brief is silent
 
 1. **`STATUS?` reply format:** five lines, reusing existing messages, so the app needs no new parser: `LAMP:x`, `PLUG:x`, `DOOR:OPEN|CLOSED`, `TEMP:xx.x`, `ALARM:x`. No `ACK:` for `STATUS?` (the reply is the confirmation).
 2. **Default limit before the app sets one:** 30 °C (the brief's example). `/* ASSUMPTION */`
@@ -322,7 +287,7 @@ The app only needs `docs/uart_protocol.md` frozen. It can be tested before the b
 
 ## 14. Team ownership
 
-The previous project was solo. This one is a team of **5**, so parallel work needs **frozen interfaces and clear owners**. The APP layer is shared: R3 owns the APP headers, R3/R4/R5 each implement their own APP modules against them. The full division is `docs/ownership.md`; keep it and this table in step. All members build and test the hardware together; the role says who is responsible for (and named as author of) each area.
+The team has **five** members, so parallel work needs **frozen interfaces and clear owners**. The APP layer is shared: R3 owns the APP headers, R3/R4/R5 each implement their own APP modules against them. The full division is `docs/ownership.md`; keep it and this table in step. All members build and test the hardware together; the role says who is responsible for (and named as author of) each area.
 
 | Role | Owner | Owns |
 |---|---|---|
@@ -344,7 +309,7 @@ Rules: a module's header (`.h`) is the contract — change it only by agreement;
 - [ ] No register access or pin number in APP code; no pin number outside `_cfg.h`.
 - [ ] ISR-shared variables are `volatile`, larger reads protected.
 - [ ] Requirement IDs commented where implemented; assumptions marked.
-- [ ] `docs/test_plan.md` has the bench steps for the module; the layer's test program covers it; the user ran it on the board and reported the result.
+- [ ] `docs/test_plan.md` has the bench steps for the module; the layer's test program covers it; it was run on the board and the result recorded.
 - [ ] Safety: no mains connected during any layer test.
 - [ ] Docs are written as final reference, not as a work log; authors in file headers are real.
 - [ ] (End of a phase or layer) `docs/phase_summaries/phase<N>_<name>.txt` written (Section 3, *Phase summary*) and part of the phase's PR.

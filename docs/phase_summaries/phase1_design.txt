@@ -146,7 +146,7 @@ All checked in TI's PDFs, with the section named in the documents:
 6. DECISIONS LIST
 -----------------
 architecture.md section 9 holds every decision with its reason:
-items 1-12 are the questions CLAUDE.md section 11 left open, items 13-20
+items 1-12 are the questions specification.md section 11 left open, items 13-20
 were added by this design (for example: RINGBUF in Common, no callbacks
 from interrupts, no alarm hysteresis, a message that does not fit the
 transmit buffer is dropped whole, open-drain relay drive as a fallback).

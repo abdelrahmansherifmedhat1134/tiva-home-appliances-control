@@ -2,7 +2,7 @@
 
 Project: Home Appliances Control (CSE322, Fall 2026)
 Author: Abdelrahman Sherif Medhat
-Status: agreed role division for a team of five, rebalanced so every member has a share of the technical work. Source for CLAUDE.md §14, the file headers (`Author:` = owner) and the report section "Contribution of each team member".
+Status: agreed role division for a team of five, rebalanced so every member has a share of the technical work. Source for specification.md §14, the file headers (`Author:` = owner) and the report section "Contribution of each team member".
 
 ---
 
@@ -10,7 +10,7 @@ Status: agreed role division for a team of five, rebalanced so every member has 
 
 All five members build and test the prototype together: assembling the panel, wiring the low-voltage parts, running the bench tests, the Stage 4 mains bring-up (with the supervisor) and recording the demo video. On top of that shared work, each member is **responsible** for one area: they write or maintain its files, are named as their author, keep its documentation current and answer for it in reviews.
 
-Rules (CLAUDE.md §14):
+Rules (specification.md §14):
 - A module's header file (`.h`) is its contract. It changes only when its owner and the lead agree.
 - Each member works on their own branch and opens a pull request. The lead reviews every PR before it is merged into `main`.
 - The `Author:` line of every file names the owner of the area the file belongs to.
@@ -44,7 +44,7 @@ A pull request from R1 is reviewed by the owner of the area it touches (for exam
 
 ## 4. Where this division appears
 
-- CLAUDE.md §14 (ownership table).
+- specification.md §14 (ownership table).
 - `Author:` line in every firmware and document file.
 - Pull requests: the owner opens, R1 reviews.
 - Report: `report/sections/contributions.md`.
